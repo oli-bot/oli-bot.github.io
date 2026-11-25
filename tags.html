@@ -5,31 +5,29 @@ permalink: /tags/
 ---
 
 <div class="tags-page">
-  <h1 class="page-title">标签</h1>
-  
+  {% capture tags_desc %}全部标签按字母排序，共 <code>{{ site.tags.size }}</code> 个；点标签跳到该标签下的文章。{% endcapture %}
+  {% include page-head.html cmd="ls ./tags | sort" title="标签" desc=tags_desc %}
+
   {% assign tags = site.tags | sort %}
   <div class="tag-cloud">
     {% for tag in tags %}
-    <a href="#{{ tag[0] | slugify }}" class="tag-item" data-count="{{ tag[1].size }}">
-      {{ tag[0] }} <span class="count">({{ tag[1].size }})</span>
-    </a>
+    <a href="#{{ tag[0] | slugify }}" class="tag-item">{{ tag[0] }}<span class="count">({{ tag[1].size }})</span></a>
     {% endfor %}
   </div>
-  
-  <hr class="separator">
-  
-  {% for tag in tags %}
-  <section class="tag-section" id="{{ tag[0] | slugify }}">
-    <h2 class="tag-heading">{{ tag[0] }}</h2>
-    <ul class="post-list">
-      {% for post in tag[1] %}
-      <li>
-        <a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a>
-        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%Y-%m-%d" }}</time>
-      </li>
-      {% endfor %}
-    </ul>
-  </section>
-  {% endfor %}
-</div>
 
+  <div class="tags-index">
+    {% for tag in tags %}
+    <section class="tag-section" id="{{ tag[0] | slugify }}">
+      <h2 class="tag-heading">{{ tag[0] }}<span class="count">{{ tag[1].size }} 篇</span></h2>
+      <ul class="post-list">
+        {% for post in tag[1] %}
+        <li>
+          <a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a>
+          <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%Y-%m-%d" }}</time>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+</div>

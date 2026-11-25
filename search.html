@@ -6,22 +6,41 @@ sitemap: false
 ---
 
 <div class="search-page">
-  <h1 class="page-title">搜索文章</h1>
-  
+  {% include page-head.html cmd="grep -R ./posts" title="搜索" desc="按标题、正文或标签查找文章；输入至少两个字自动搜索。" %}
+
   <div class="search-box">
     <label class="visually-hidden" for="search-input">搜索关键词</label>
-    <input type="text" id="search-input" placeholder="输入关键词搜索..." autocomplete="off" aria-label="搜索关键词">
-    <button id="search-button">搜索</button>
+    <input type="text" id="search-input" placeholder="输入关键词搜索..." autocomplete="off" spellcheck="false" aria-label="搜索关键词">
+    <button id="search-button" type="button">搜索</button>
   </div>
-  
-  <div id="search-results" class="search-results"></div>
-  
+
+  <div id="search-results" class="search-results" aria-live="polite"></div>
+
   <div id="search-empty" class="search-empty" style="display: none;">
-    <p>未找到相关文章</p>
+    <p>没有找到匹配的文章。试试别的关键词。</p>
   </div>
-  
+
   <div id="search-hint" class="search-hint">
-    <p>输入关键词开始搜索，支持标题和内容搜索</p>
+    <p>支持标题、正文与标签检索；结果按时间倒序。</p>
+  </div>
+
+  <div class="search-suggest" id="search-suggest">
+    <section>
+      <h2>最新文章</h2>
+      {% for post in site.posts limit: 5 %}
+      <a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a>
+      {% endfor %}
+    </section>
+    <section>
+      <h2>常见标签</h2>
+      <div class="chips">
+        {% assign hot_tags = site.tags | sort %}
+        {% for tag in hot_tags limit: 12 %}
+        {% assign tag_name = tag[0] %}
+        <a href="{{ "/tags/" | relative_url }}#{{ tag_name | slugify }}">#{{ tag_name }}</a>
+        {% endfor %}
+      </div>
+    </section>
   </div>
 </div>
 
@@ -32,8 +51,8 @@ document.addEventListener('DOMContentLoaded', function() {
   const searchResults = document.getElementById('search-results');
   const searchEmpty = document.getElementById('search-empty');
   const searchHint = document.getElementById('search-hint');
-  
-  // 搜索数据改为构建时生成的 /search.json，首次搜索时按需拉取并缓存（原为全站全文内联）
+  const searchSuggest = document.getElementById('search-suggest');
+
   let searchData = null;
   let searchDataLoading = null;
   function loadSearchData() {
@@ -44,91 +63,116 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     return searchDataLoading;
   }
-  
+
+  function setState(name) {
+    searchResults.style.display = name === 'results' ? 'block' : 'none';
+    searchEmpty.style.display = name === 'empty' ? 'block' : 'none';
+    searchHint.style.display = name === 'hint' ? 'block' : 'none';
+    searchSuggest.style.display = name === 'idle' ? 'grid' : 'none';
+  }
+
   function performSearch() {
     const query = searchInput.value.trim().toLowerCase();
-    
-    if (!query) {
-      searchResults.innerHTML = '';
-      searchEmpty.style.display = 'none';
-      searchHint.style.display = 'block';
-      return;
-    }
-    
-    searchHint.style.display = 'none';
-    
+
+    if (!query) { setState('idle'); return; }
+
     if (!searchData) {
-      loadSearchData().then(() => performSearch()).catch(() => {});
+      loadSearchData().then(() => performSearch()).catch(() => {
+        searchHint.textContent = '搜索数据加载失败，请刷新页面重试。';
+        setState('hint');
+      });
       return;
     }
-    
+
     const results = searchData.filter(post => {
-      return post.title.toLowerCase().includes(query) || 
+      return post.title.toLowerCase().includes(query) ||
              post.content.toLowerCase().includes(query) ||
-             post.tags.some(tag => tag.toLowerCase().includes(query));
+             (post.tags && post.tags.some(tag => tag.toLowerCase().includes(query)));
     });
-    
-    if (results.length === 0) {
-      searchResults.innerHTML = '';
-      searchEmpty.style.display = 'block';
-      return;
-    }
-    
-    searchEmpty.style.display = 'none';
-    
-    searchResults.innerHTML = results.map(post => {
+
+    if (results.length === 0) { setState('empty'); return; }
+    setState('results');
+
+    searchResults.innerHTML = '';
+    results.forEach(post => {
       let excerpt = post.content.substring(0, 200);
       const queryIndex = post.content.toLowerCase().indexOf(query);
       if (queryIndex > -1) {
         const start = Math.max(0, queryIndex - 50);
         const end = Math.min(post.content.length, queryIndex + 150);
-        excerpt = (start > 0 ? '...' : '') + 
-                  post.content.substring(start, end) + 
+        excerpt = (start > 0 ? '...' : '') +
+                  post.content.substring(start, end) +
                   (end < post.content.length ? '...' : '');
       }
-      
-      // 高亮关键词（转义正则特殊字符，避免搜索特殊符号时报错）
+
       const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const regex = new RegExp(`(${escapedQuery})`, 'gi');
-      const highlightedTitle = post.title.replace(regex, '<mark>$1</mark>');
-      const highlightedExcerpt = excerpt.replace(regex, '<mark>$1</mark>');
-      
-      return `
-        <article class="search-result-item">
-          <h3><a href="${post.url}">${highlightedTitle}</a></h3>
-          <p class="search-excerpt">${highlightedExcerpt}</p>
-          <div class="search-meta">
-            <time>${post.date}</time>
-            ${post.tags.length > 0 ? `<span class="search-tags">${post.tags.map(t => `<span class="mini-tag">${t}</span>`).join('')}</span>` : ''}
-          </div>
-        </article>
-      `;
-    }).join('');
+      const splitRegex = new RegExp(`(${escapedQuery})`, 'gi');
+      const matchRegex = new RegExp(`^(?:${escapedQuery})$`, 'i');
+
+      function highlightText(container, text) {
+        const parts = text.split(splitRegex);
+        parts.forEach(part => {
+          if (part && matchRegex.test(part)) {
+            const mark = document.createElement('mark');
+            mark.textContent = part;
+            container.appendChild(mark);
+          } else if (part) {
+            container.appendChild(document.createTextNode(part));
+          }
+        });
+      }
+
+      const article = document.createElement('article');
+      article.className = 'search-result-item';
+
+      const h3 = document.createElement('h3');
+      const a = document.createElement('a');
+      a.href = post.url;
+      highlightText(a, post.title);
+      h3.appendChild(a);
+
+      const p = document.createElement('p');
+      p.className = 'search-excerpt';
+      highlightText(p, excerpt);
+
+      const meta = document.createElement('div');
+      meta.className = 'search-meta';
+      const time = document.createElement('time');
+      time.textContent = post.date;
+      meta.appendChild(time);
+
+      if (post.tags && post.tags.length > 0) {
+        const tagsSpan = document.createElement('span');
+        tagsSpan.className = 'search-tags';
+        post.tags.forEach(t => {
+          const tag = document.createElement('span');
+          tag.className = 'mini-tag';
+          tag.textContent = t;
+          tagsSpan.appendChild(tag);
+        });
+        meta.appendChild(tagsSpan);
+      }
+
+      article.appendChild(h3);
+      article.appendChild(p);
+      article.appendChild(meta);
+      searchResults.appendChild(article);
+    });
   }
-  
+
   searchButton.addEventListener('click', performSearch);
-  
-  searchInput.addEventListener('keypress', function(e) {
-    if (e.key === 'Enter') {
-      performSearch();
-    }
+  searchInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') performSearch();
   });
-  
-  // 实时搜索（300ms 防抖，避免每次击键都遍历全部数据）
+
   let searchDebounceTimer = null;
   searchInput.addEventListener('input', function() {
     clearTimeout(searchDebounceTimer);
     const value = this.value;
     searchDebounceTimer = setTimeout(() => {
-      if (value.length >= 2) {
-        performSearch();
-      } else if (value.length === 0) {
-        searchResults.innerHTML = '';
-        searchEmpty.style.display = 'none';
-        searchHint.style.display = 'block';
-      }
+      if (value.length >= 2) performSearch();
+      else setState('idle');
     }, 300);
   });
 });
 </script>
-

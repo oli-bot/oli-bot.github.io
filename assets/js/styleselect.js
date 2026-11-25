@@ -185,7 +185,16 @@
     }
 
     if (cmd.startsWith('/')) {
-      output.innerHTML = '<span class="out-err">✗ 未知命令：' + raw.trim() + '（输入 /help 查看可用命令）</span>';
+      // 转义用户输入，避免将 raw 命令字符串直接拼入 innerHTML（XSS 防护）
+      const safeRaw = document.createElement('span');
+      safeRaw.textContent = raw.trim();
+      output.innerHTML = '';
+      const errSpan = document.createElement('span');
+      errSpan.className = 'out-err';
+      errSpan.appendChild(document.createTextNode('✗ 未知命令：'));
+      errSpan.appendChild(safeRaw);
+      errSpan.appendChild(document.createTextNode('（输入 /help 查看可用命令）'));
+      output.appendChild(errSpan);
       renderList('');
       return;
     }

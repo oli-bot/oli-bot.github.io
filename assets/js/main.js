@@ -41,6 +41,15 @@
 
   // ===== 2. 代码复制按钮 =====
   document.querySelectorAll('.post-content pre').forEach(pre => {
+    // 从 Rouge 的 code class 推断语言，供代码块标题栏显示
+    const codeEl = pre.querySelector('code');
+    const langClass = codeEl && codeEl.className && codeEl.className.match(/language-([\w+-]+)/);
+    if (langClass) {
+      pre.setAttribute('data-lang', langClass[1].toLowerCase());
+    } else if (!pre.hasAttribute('data-lang')) {
+      pre.setAttribute('data-lang', 'sh');
+    }
+
     const btn = document.createElement('button');
     btn.className = 'copy-code-btn';
     btn.textContent = '复制';
@@ -66,77 +75,39 @@
     pre.appendChild(btn);
   });
 
-  // ===== 3. 图片灯箱效果 + 懒加载（灯箱图片在首次点击时才创建，页面不常驻 <img>） =====
-  const lightbox = document.getElementById('image-lightbox');
-  if (lightbox) {
-    // 可访问性：dialog 语义 + 焦点管理（Esc 关闭、打开聚焦关闭按钮、关闭恢复焦点）
-    lightbox.setAttribute('role', 'dialog');
-    lightbox.setAttribute('aria-modal', 'true');
-    lightbox.setAttribute('aria-label', '图片预览');
-    const lightboxClose = lightbox.querySelector('.lightbox-close');
-    if (lightboxClose) lightboxClose.setAttribute('tabindex', '-1');
-
-    let lightboxImg = null;
-    let lastFocused = null;
-
-    function openLightbox(img) {
-      if (!lightboxImg) {
-        lightboxImg = document.createElement('img');
-        lightbox.appendChild(lightboxImg);
-      }
-      lightboxImg.src = img.src;
-      lightboxImg.alt = img.alt || '';
-      lightbox.classList.add('active');
-      document.body.style.overflow = 'hidden';
-      lastFocused = document.activeElement;
-      if (lightboxClose) lightboxClose.focus();
-    }
-
-    function closeLightbox() {
-      lightbox.classList.remove('active');
-      document.body.style.overflow = '';
-      if (lightboxImg) lightboxImg.removeAttribute('src');
-      if (lastFocused && typeof lastFocused.focus === 'function') {
-        lastFocused.focus();
-        lastFocused = null;
-      }
-    }
-
-    document.querySelectorAll('.post-content img').forEach(img => {
-      img.loading = 'lazy';
-      img.decoding = 'async';
-      img.addEventListener('click', () => openLightbox(img));
-    });
-
-    lightbox.addEventListener('click', closeLightbox);
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && lightbox.classList.contains('active')) {
-        closeLightbox();
-      }
-    });
-  }
+  // ===== 3. 图片懒加载（灯箱由文章页的 post.js 统一管理，main.js 只负责设置懒加载属性） =====
+  // 注：post.js 已为 .post-content img 绑定了完整的灯箱（支持 Mermaid SVG、图注、Esc）；
+  //     #image-lightbox 容器保留仅作备用，避免两套灯箱同时弹出造成遮罩重叠。
+  document.querySelectorAll('.post-content img').forEach(img => {
+    img.loading = 'lazy';
+    img.decoding = 'async';
+  });
 
   // ===== 4. 目录高亮跟随 =====
-  const tocLinks = document.querySelectorAll('.toc-content a');
-  const headings = document.querySelectorAll('.post-content h2, .post-content h3');
+  // post.js 在 DOMContentLoaded 中动态构建 .toc-content 的 <a>，
+  // 因此必须同样推迟到 DOMContentLoaded 后才能查到这些链接。
+  document.addEventListener('DOMContentLoaded', function() {
+    const tocLinks = document.querySelectorAll('.toc-content a');
+    const headings = document.querySelectorAll('.post-content h2, .post-content h3');
 
-  if (tocLinks.length > 0 && headings.length > 0) {
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          const id = entry.target.getAttribute('id');
-          tocLinks.forEach(link => {
-            link.classList.remove('active');
-            if (link.getAttribute('href') === '#' + id) {
-              link.classList.add('active');
-            }
-          });
-        }
-      });
-    }, { threshold: 0.5 });
+    if (tocLinks.length > 0 && headings.length > 0) {
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            const id = entry.target.getAttribute('id');
+            tocLinks.forEach(link => {
+              link.classList.remove('active');
+              if (link.getAttribute('href') === '#' + id) {
+                link.classList.add('active');
+              }
+            });
+          }
+        });
+      }, { rootMargin: '0px 0px -60% 0px', threshold: 0 });
 
-    headings.forEach(heading => observer.observe(heading));
-  }
+      headings.forEach(heading => observer.observe(heading));
+    }
+  });
 
   // ===== 5. 主题切换 =====
   const themeToggle = document.getElementById('theme-toggle');

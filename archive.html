@@ -5,14 +5,13 @@ permalink: /archive/
 ---
 
 <div class="archive-page">
-  <h1 class="page-title">文章归档</h1>
-  
-  <p class="archive-count">共 {{ site.posts.size }} 篇文章</p>
-  
+  {% capture archive_desc %}按年份排列的全部文章，共 <code>{{ site.posts.size }}</code> 篇。{% endcapture %}
+  {% include page-head.html cmd="cat ./archive.md" title="归档" desc=archive_desc %}
+
   {% assign postsByYear = site.posts | group_by_exp: "post", "post.date | date: '%Y'" %}
   {% for year in postsByYear %}
   <section class="year-section">
-    <h2 class="year-heading">{{ year.name }}</h2>
+    <h2 class="year-heading">{{ year.name }} <span class="year-count">{{ year.items.size }} 篇</span></h2>
     <ul class="archive-list">
       {% assign postsByMonth = year.items | group_by_exp: "post", "post.date | date: '%m'" %}
       {% for month in postsByMonth %}
@@ -22,9 +21,7 @@ permalink: /archive/
         <a href="{{ post.url | relative_url }}">{{ post.title | escape }}</a>
         {% if post.tags %}
         <span class="archive-tags">
-          {% for tag in post.tags limit: 2 %}
-          <span class="mini-tag">{{ tag }}</span>
-          {% endfor %}
+          {% for tag in post.tags limit: 2 %}<span class="mini-tag">{{ tag }}</span>{% endfor %}
         </span>
         {% endif %}
       </li>
@@ -34,4 +31,3 @@ permalink: /archive/
   </section>
   {% endfor %}
 </div>
-

@@ -4,9 +4,10 @@ title: oli-bot 的技术博客
 ---
 
 <div class="home">
-  <h1 class="page-heading">欢迎进入 oli-bot 的终端</h1>
+  <h1 class="visually-hidden">oli-bot 的技术博客</h1>
 
-  <div class="term-window">
+  <!-- 首屏：两行自我介绍，保留终端窗口外壳 -->
+  <div class="term-window home-term">
     <div class="term-titlebar">
       <span class="t-dot red"></span>
       <span class="t-dot yellow"></span>
@@ -15,50 +16,47 @@ title: oli-bot 的技术博客
     </div>
     <div class="term-body">
       <p class="term-line"><span class="prompt">oli@blog:~$</span> whoami</p>
-      <p class="term-line out">oli-bot <span class="comment">// 一名后端开发工程师，喜欢科技和历史文化</span></p>
-      <p class="term-line"><span class="prompt">oli@blog:~$</span> cat ./README.txt</p>
-      <p class="term-line out">这里记录我的技术学习、思考和实践。</p>
-      <p class="term-line"><span class="prompt">oli@blog:~$</span> <span class="cursor">█</span></p>
+      <p class="term-line out">oli-bot <span class="comment">// 后端开发工程师 · 记录技术、思考与实践</span></p>
     </div>
   </div>
 
-  <h2>文章列表</h2>
-  
-  <ul class="post-list">
+  <div class="section-head">
+    <h2><span class="cmd">$ ls -lt ./posts</span> 最新文章</h2>
+    <span class="count">{{ site.posts.size }} 篇 · <a href="{{ "/feed.xml" | relative_url }}">RSS</a></span>
+  </div>
+
+  <ul class="post-feed">
     {% for post in paginator.posts %}
-      <li>
-        <span class="post-meta">{{ post.date | date: "%Y-%m-%d" }}</span>
-        <h3>
-          <a class="post-link" href="{{ post.url | relative_url }}">{{ post.title | escape }}</a>
-        </h3>
-        {% if post.excerpt %}
-          <p class="post-excerpt">{{ post.excerpt | strip_html | truncate: 100 }}</p>
-        {% endif %}
-      </li>
+    <li class="post-row">
+      <a href="{{ post.url | relative_url }}">
+        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%Y-%m-%d" }}</time>
+        <span class="post-row-body">
+          <span class="post-row-title">{{ post.title | escape }}</span>
+          {% if post.excerpt %}
+          <span class="post-row-excerpt">{{ post.excerpt | strip_html | normalize_whitespace }}</span>
+          {% endif %}
+        </span>
+        <span class="post-row-arrow" aria-hidden="true">→</span>
+      </a>
+    </li>
     {% endfor %}
   </ul>
-  
-  <!-- 分页导航 -->
+
   {% if paginator.total_pages > 1 %}
-  <div class="pagination">
+  <nav class="pagination" aria-label="分页">
     {% if paginator.previous_page %}
       <a href="{{ paginator.previous_page_path | relative_url }}" class="pagination-prev">← 上一页</a>
     {% else %}
       <span class="pagination-disabled">← 上一页</span>
     {% endif %}
-    
-    <span class="pagination-info">
-      第 {{ paginator.page }} 页 / 共 {{ paginator.total_pages }} 页
-    </span>
-    
+
+    <span class="pagination-info">第 {{ paginator.page }} / {{ paginator.total_pages }} 页</span>
+
     {% if paginator.next_page %}
       <a href="{{ paginator.next_page_path | relative_url }}" class="pagination-next">下一页 →</a>
     {% else %}
       <span class="pagination-disabled">下一页 →</span>
     {% endif %}
-  </div>
+  </nav>
   {% endif %}
-  
-  <p class="rss-subscribe">订阅 <a href="{{ "/feed.xml" | relative_url }}">RSS</a></p>
-  
 </div>

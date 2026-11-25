@@ -5,18 +5,17 @@ permalink: /projects/
 ---
 
 <div class="projects-page">
-  <h1 class="page-title">我的项目</h1>
-  
+  {% capture projects_desc %}在做和做过的东西：桌面工具、导览系统、行情看板与移动端应用。{% endcapture %}
+  {% include page-head.html cmd="ls ~/projects" title="项目" desc=projects_desc %}
+
   <div class="projects-grid">
     {% for project in site.data.projects %}
     <article class="project-card">
-      <div class="project-icon">{{ project.icon }}</div>
-      <h3 class="project-title">{{ project.title }}</h3>
+      <span class="project-monogram" aria-hidden="true">{{ project.mark }}</span>
+      <h2 class="project-title">{{ project.title }}</h2>
       <p class="project-description">{{ project.description }}</p>
       <div class="project-tags">
-        {% for tag in project.tags %}
-        <span class="project-tag">{{ tag }}</span>
-        {% endfor %}
+        {% for tag in project.tags %}<span class="project-tag">{{ tag }}</span>{% endfor %}
       </div>
       <div class="project-links">
         {% for link in project.links %}
@@ -25,11 +24,9 @@ permalink: /projects/
       </div>
     </article>
     {% endfor %}
-
-    <!-- 更多项目在 _data/projects.yml 里添加 -->
   </div>
-  
+
   <div class="projects-cta">
-    <p>想了解更多项目？欢迎访问我的 <a href="https://github.com/oli-bot">GitHub</a></p>
+    <p>更多实验与草稿在 <a href="https://github.com/oli-bot">GitHub</a>。</p>
   </div>
 </div>

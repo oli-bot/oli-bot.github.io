@@ -28,6 +28,8 @@ bundle exec jekyll serve
 
 然后访问 <http://localhost:4000>。（不使用 mise 的话，自备 Ruby 3.x + Bundler 2.5+ 亦可）
 
+> 注意：项目 `.bundle/config` 将 gem 安装到 `vendor/bundle/`（已被 `.gitignore` 忽略），所以新克隆仓库后**必须先运行 `bundle install`** 才能 `jekyll build/serve`。如果系统自带 Ruby 版本过低（如 macOS 自带的 2.6），直接运行 `bundle` 会报找不到 Bundler 2.5.22 —— 请使用 `mise exec -- bundle install` 或确保 shell 中激活了 mise 的 Ruby 3.3 环境。
+
 ## 发布流程
 
 1. 在 `_posts/` 新增 Markdown 文章（文件名格式 `YYYY-MM-DD-title.md`，含 Front Matter：`layout: post`、`title`、`tags`）

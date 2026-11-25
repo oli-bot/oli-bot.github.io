@@ -7,6 +7,12 @@
     const postContent = document.querySelector('.post-content');
     const tocContent = document.querySelector('.toc-content');
 
+    // 移动端默认收起目录，避免强占首屏；用户点开时仍可查看
+    const tocEl = document.getElementById('toc');
+    if (tocEl && window.matchMedia('(max-width: 1024px)').matches) {
+      tocEl.removeAttribute('open');
+    }
+
     if (postContent && tocContent) {
       const headings = postContent.querySelectorAll('h2, h3');
       if (headings.length > 0) {
@@ -62,6 +68,8 @@
 
   function showQRCode() {
     const url = window.location.href;
+    // 使用 goqr.me API（国内可访问备选：草料二维码 API）
+    // 加载失败时显示友好提示，并支持 Esc 关闭
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`;
 
     const modal = document.createElement('div');
@@ -78,16 +86,43 @@
       z-index: 10001;
       cursor: pointer;
     `;
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', '微信扫码分享');
 
-    modal.innerHTML = `
-      <div style="background: white; padding: 30px; border-radius: 12px; text-align: center;">
-        <img src="${qrUrl}" alt="二维码" style="margin-bottom: 15px;">
-        <p style="margin: 0; color: #333;">微信扫码阅读</p>
-      </div>
-    `;
+    const img = document.createElement('img');
+    img.src = qrUrl;
+    img.alt = '二维码';
+    img.style.marginBottom = '15px';
+    img.onerror = function() {
+      img.style.display = 'none';
+      fallback.textContent = '二维码加载失败，请复制链接：' + url;
+    };
 
-    modal.addEventListener('click', () => modal.remove());
+    const fallback = document.createElement('p');
+    fallback.style.margin = '0';
+    fallback.style.color = '#333';
+    fallback.textContent = '微信扫码阅读';
+
+    const inner = document.createElement('div');
+    inner.style.cssText = 'background: white; padding: 30px; border-radius: 12px; text-align: center;';
+    inner.appendChild(img);
+    inner.appendChild(fallback);
+    modal.appendChild(inner);
+
+    function closeModal() {
+      modal.remove();
+      document.removeEventListener('keydown', onKey);
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') closeModal();
+    }
+    modal.addEventListener('click', closeModal);
+    // 点击内部弹窗不关闭
+    inner.addEventListener('click', function(e) { e.stopPropagation(); });
+    document.addEventListener('keydown', onKey);
     document.body.appendChild(modal);
+    img.focus && img.focus();
   }
 
   // 分享按钮事件绑定（post.html 已去掉内联 onclick，改由 id 统一绑定）

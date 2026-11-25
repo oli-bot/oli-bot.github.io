@@ -3,11 +3,13 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <!-- 提前应用主题，避免首帧闪烁（FOUC） -->
+    <!-- 提前应用主题与风格，避免首帧闪烁（FOUC）；首次访问跟随系统深浅色 -->
     <script>
       (function() {
         try {
-          var theme = localStorage.getItem('theme') || 'light';
+          var stored = localStorage.getItem('theme');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var theme = stored || (prefersDark ? 'dark' : 'light');
           document.documentElement.setAttribute('data-theme', theme);
           // 风格选择（/styleselect）：默认 default = 终端风
           var style = localStorage.getItem('style') || 'default';
@@ -19,41 +21,37 @@
     <!-- SEO Meta Tags（title 单独手写：首页只显示站名，不拼描述） -->
     {% seo title=false %}
     <title>{% if page.title and page.title != site.title %}{{ page.title | escape }} | {{ site.title | escape }}{% else %}{{ site.title | escape }}{% endif %}</title>
-    
+    <meta name="theme-color" content="#f8f9f6" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0a0f0c" media="(prefers-color-scheme: dark)">
+
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="{{ "/assets/images/favicon.svg" | relative_url }}">
     <link rel="icon" type="image/png" sizes="32x32" href="{{ "/assets/images/favicon-32x32.png" | relative_url }}">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ "/assets/images/favicon-16x16.png" | relative_url }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ "/assets/images/apple-touch-icon.png" | relative_url }}">
-    
+
     <!-- RSS Feed -->
     <link rel="alternate" type="application/rss+xml" title="{{ site.title }}" href="{{ "/feed.xml" | relative_url }}">
-    
+
+    <!-- 自托管等宽字体（仅 latin 子集，中文回落到系统字体） -->
+    <link rel="preload" href="{{ "/assets/fonts/jetbrains-mono-latin.woff2" | relative_url }}" as="font" type="font/woff2" crossorigin>
+
     <!-- Stylesheets（?v= 用于发布后缓存失效，版本号在 _config.yml 的 site_version） -->
     <link rel="stylesheet" href="{{ "/assets/css/style.css" | relative_url }}?v={{ site.site_version }}">
-    
-    {% if page.layout == 'post' %}
-    <!-- 代码高亮由服务端 Rouge 渲染，配色由 assets/css/style.css 内置（终端配色） -->
-    {% endif %}
+    <link rel="stylesheet" href="{{ "/assets/css/v2.css" | relative_url }}?v={{ site.site_version }}">
   </head>
   <body>
     <!-- 跳到正文（键盘与屏幕阅读器用户） -->
     <a class="skip-link" href="#main-content">跳到正文</a>
     <!-- 阅读进度条 -->
-    <div class="reading-progress" id="reading-progress">
+    <div class="reading-progress" id="reading-progress" aria-hidden="true">
       <div class="reading-progress-bar" id="reading-progress-bar"></div>
     </div>
-    
-    <!-- 深色模式切换 -->
-    <button id="theme-toggle" title="切换主题" aria-label="切换深色/浅色主题">
-      <span class="theme-icon-light">☀️</span>
-      <span class="theme-icon-dark">🌙</span>
-    </button>
-    
+
     <header class="site-header">
       <div class="terminal-topbar">
         <div class="wrapper topbar-inner">
-          <span class="topbar-left"><span class="status-dot"></span> SYSTEM ONLINE <span class="topbar-domain">· oli-bot.github.io</span></span>
+          <span class="topbar-left"><span class="status-dot" aria-hidden="true"></span> SYSTEM ONLINE <span class="topbar-domain">· oli-bot.github.io</span></span>
           <span class="topbar-right">
             <span class="style-indicator" title="当前风格（/styleselect 可切换）">style: <span class="style-name" id="style-indicator-name">terminal</span></span>
             <span class="topbar-sep">·</span> <span class="topbar-env">zsh · TZ=Asia/Shanghai · v{{ site.site_version | default: "3.0.0" }}</span>
@@ -62,47 +60,53 @@
       </div>
       <div class="wrapper header-main">
         <a class="site-title" href="{{ "/" | relative_url }}" aria-label="{{ site.title }}">
-          <span class="prompt-user">oli@blog</span>:<span class="prompt-path">~/blog</span>$
+          <span class="prompt-user">oli@blog</span><span class="prompt-path">:~/blog</span><span class="prompt-dollar">$</span>
         </a>
-        <nav class="site-nav">
-          <a class="page-link" href="{{ "/" | relative_url }}">首页</a>
-          <a class="page-link" href="{{ "/archive/" | relative_url }}">归档</a>
-          <a class="page-link" href="{{ "/tags/" | relative_url }}">标签</a>
-          <a class="page-link" href="{{ "/projects/" | relative_url }}">项目</a>
-          <a class="page-link" href="{{ "/search/" | relative_url }}">搜索</a>
-          <a class="page-link" href="{{ "/about/" | relative_url }}">关于</a>
+        <nav class="site-nav" aria-label="主导航">
+          <a class="page-link" href="{{ "/" | relative_url }}"{% if page.url == "/" %} aria-current="page"{% endif %}>首页</a>
+          <a class="page-link" href="{{ "/archive/" | relative_url }}"{% if page.url == "/archive/" %} aria-current="page"{% endif %}>归档</a>
+          <a class="page-link" href="{{ "/tags/" | relative_url }}"{% if page.url == "/tags/" %} aria-current="page"{% endif %}>标签</a>
+          <a class="page-link" href="{{ "/projects/" | relative_url }}"{% if page.url == "/projects/" %} aria-current="page"{% endif %}>项目</a>
+          <a class="page-link" href="{{ "/search/" | relative_url }}"{% if page.url == "/search/" %} aria-current="page"{% endif %}>搜索</a>
+          <a class="page-link" href="{{ "/about/" | relative_url }}"{% if page.url == "/about/" %} aria-current="page"{% endif %}>关于</a>
         </nav>
+        <div class="header-tools">
+          <button id="theme-toggle" type="button" title="切换深浅色" aria-label="切换深色/浅色主题">
+            <span class="theme-icon-light" aria-hidden="true">[L]</span>
+            <span class="theme-icon-dark" aria-hidden="true">[D]</span>
+          </button>
+          <button id="style-select-btn" type="button" title="选择风格（快捷键 /）" aria-label="选择界面风格">
+            <span class="style-btn-icon" aria-hidden="true">Aa</span>
+          </button>
+        </div>
       </div>
     </header>
-    
+
     <main class="page-content" id="main-content">
-      <div class="wrapper">
+      <div class="wrapper{% if page.layout == 'post' %} wrapper--post{% endif %}">
         {{ content }}
       </div>
     </main>
-    
+
     <footer class="site-footer">
-      <div class="wrapper">
-        <p class="footer-line"><span class="prompt">oli@blog:~$</span> echo "&copy; {{ "now" | date: "%Y" }} {{ site.author }} · Powered by GitHub Pages"</p>
-        <p class="footer-output">&copy; {{ "now" | date: "%Y" }} {{ site.author }} · Powered by <a href="https://pages.github.com">GitHub Pages</a></p>
+      <div class="wrapper footer-inner">
+        <p class="footer-cmd"><span class="prompt">oli@blog:~$</span> echo "© {{ "now" | date: "%Y" }} {{ site.author }} · Powered by GitHub Pages"</p>
+        <nav class="footer-links" aria-label="页脚链接">
+          <a href="{{ "/feed.xml" | relative_url }}">RSS</a>
+          <a href="https://github.com/{{ site.github_username }}" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="mailto:{{ site.email }}">Email</a>
+        </nav>
       </div>
     </footer>
-    
+
     <!-- 图片灯箱容器（role/aria/tabindex 由 main.js 增强） -->
     <div class="image-lightbox" id="image-lightbox">
       <span class="lightbox-close">&times;</span>
     </div>
-    
-    <!-- 风格选择入口（/styleselect） -->
-    <button id="style-select-btn" title="选择风格（快捷键 /）" aria-label="选择风格">
-      <span class="style-btn-icon">🎨</span>
-      <span class="style-btn-label">风格</span>
-      <kbd class="style-btn-kbd">/</kbd>
-    </button>
-    
+
     <!-- /styleselect 命令面板 -->
     <div class="style-panel-overlay" id="style-panel-overlay" aria-hidden="true">
-      <div class="style-panel" role="dialog" aria-label="风格选择器">
+      <div class="style-panel" role="dialog" aria-modal="true" aria-label="风格选择器">
         <div class="style-panel-titlebar">
           <span class="t-dot red"></span>
           <span class="t-dot yellow"></span>
@@ -116,7 +120,7 @@
             <input type="text" id="style-cmd-input" value="/styleselect" autocomplete="off" spellcheck="false" aria-label="命令输入">
           </div>
           <div class="style-cmd-hint" id="style-cmd-hint">
-            命令：<span class="cmd">/styleselect</span> 风格列表 · <span class="cmd">/theme</span> 切换深浅 · <span class="cmd">/reset</span> 恢复默认 · <span class="cmd">/help</span> 帮助 · <kbd style="font-family:inherit;border:1px solid var(--border-bright);border-radius:3px;padding:0 4px;font-size:0.7rem;">Esc</kbd> 关闭
+            命令：<span class="cmd">/styleselect</span> 风格列表 · <span class="cmd">/theme</span> 切换深浅 · <span class="cmd">/reset</span> 恢复默认 · <span class="cmd">/help</span> 帮助 · <kbd>Esc</kbd> 关闭
           </div>
           <div class="style-output" id="style-output"></div>
           <div class="style-list" id="style-list"></div>
@@ -124,12 +128,12 @@
         </div>
       </div>
     </div>
-    
-        <!-- 功能脚本（已移至 assets/js/main.js） -->
+
+    <!-- 功能脚本（已移至 assets/js/main.js） -->
     <script src="{{ "/assets/js/main.js" | relative_url }}?v={{ site.site_version }}" defer></script>
-    
-        <!-- /styleselect 风格选择脚本（已移至 assets/js/styleselect.js） -->
+
+    <!-- /styleselect 风格选择脚本（已移至 assets/js/styleselect.js） -->
     <script src="{{ "/assets/js/styleselect.js" | relative_url }}?v={{ site.site_version }}" defer></script>
-    
+
   </body>
 </html>

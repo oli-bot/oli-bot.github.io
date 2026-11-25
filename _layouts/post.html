@@ -9,88 +9,82 @@ layout: default
 
 <article class="post">
   <header class="post-header">
+    <p class="post-cmd"><span class="prompt">oli@blog:~$</span> cat _posts/{{ page.date | date: "%Y-%m-%d" }}-{{ page.slug }}.md</p>
     <h1 class="post-title">{{ page.title | escape }}</h1>
     <p class="post-meta">
-      <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%Y年%m月%d日" }}</time>
-      {% if page.author %}· {{ page.author }}{% endif %}
-      {% if page.tags %}· {{ page.tags | join: ", " }}{% endif %}
-      <span class="reading-time">· 阅读约 {{ reading_time }} 分钟</span>
-    </p>
-    
-    <!-- 增强的文章元信息 -->
-    <div class="post-meta-enhanced">
-      <div class="meta-item">
-        <span class="meta-key">file</span>
-        <span class="meta-value">./posts/{{ page.date | date: "%Y-%m-%d" }}-{{ page.slug }}.md</span>
-      </div>
-      <div class="meta-item">
-        <span class="meta-key">chars</span>
-        <span class="meta-value word-count">{{ char_count }}</span>
-      </div>
-      <div class="meta-item">
-        <span class="meta-key">time</span>
-        <span class="meta-value">{{ reading_time }} min</span>
-      </div>
-      {% if page.last_modified_at %}
-      <div class="meta-item">
-        <span class="meta-key">mtime</span>
-        <span class="meta-value">{{ page.last_modified_at | date: "%Y-%m-%d" }}</span>
-      </div>
+      <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%Y-%m-%d" }}</time>
+      <span class="sep" aria-hidden="true">·</span>
+      <span>阅读约 {{ reading_time }} 分钟</span>
+      {% if page.tags %}
+      <span class="sep" aria-hidden="true">·</span>
+      <span class="post-meta-tags">
+        {% for tag in page.tags %}<a href="{{ "/tags/" | relative_url }}#{{ tag | slugify }}">#{{ tag }}</a>{% unless forloop.last %}<span class="tag-sep" aria-hidden="true">&nbsp; </span>{% endunless %}{% endfor %}
+      </span>
       {% endif %}
-    </div>
+    </p>
   </header>
-  
-  <!-- 文章目录 -->
+
   {% if content contains '<h2' or content contains '<h3' %}
-  <nav class="toc" id="toc">
-    <h3 class="toc-title">目录</h3>
+  <!-- 目录：桌面右栏 sticky；移动端折叠（post.js 在小屏收起） -->
+  <details class="toc" id="toc" open>
+    <summary class="toc-summary">目录</summary>
     <div class="toc-content"></div>
-  </nav>
+  </details>
   {% endif %}
-  
+
   <div class="post-content">
     {{ content }}
   </div>
-  
-  {% if page.tags %}
-  <div class="post-tags">
-    {% for tag in page.tags %}
-    <span class="tag">#{{ tag }}</span>
-    {% endfor %}
-  </div>
-  {% endif %}
-  
-  <!-- 社交分享按钮 -->
+
+  <footer class="post-footer">
+    {% if page.tags %}
+    <div class="post-tags">
+      {% for tag in page.tags %}
+      <a href="{{ "/tags/" | relative_url }}#{{ tag | slugify }}" class="tag">{{ tag }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <div class="post-meta-enhanced">
+      <span class="meta-item"><span class="meta-key">file</span> <span class="meta-value">_posts/{{ page.date | date: "%Y-%m-%d" }}-{{ page.slug }}.md</span></span>
+      <span class="meta-item"><span class="meta-key">chars</span> <span class="meta-value">{{ char_count }}</span></span>
+      <span class="meta-item"><span class="meta-key">time</span> <span class="meta-value">{{ reading_time }} min</span></span>
+      {% if page.last_modified_at %}
+      <span class="meta-item"><span class="meta-key">mtime</span> <span class="meta-value">{{ page.last_modified_at | date: "%Y-%m-%d" }}</span></span>
+      {% endif %}
+    </div>
+  </footer>
+
+  <!-- 社交分享 -->
   <div class="share-buttons">
-    <h4>分享文章</h4>
+    <h4>分享</h4>
     <a href="https://service.weibo.com/share/share.php?url={{ page.url | absolute_url }}&title={{ page.title | url_encode }}" target="_blank" rel="noopener noreferrer" class="share-btn weibo" title="分享到微博">[微博]</a>
-    <a href="https://twitter.com/intent/tweet?url={{ page.url | absolute_url }}&text={{ page.title | url_encode }}" target="_blank" rel="noopener noreferrer" class="share-btn twitter" title="分享到 Twitter">[X]</a>
-    <button id="share-copy-link" class="share-btn copy" title="复制链接">[链接]</button>
-    <button id="share-qrcode" class="share-btn qrcode" title="微信扫码阅读">[二维码]</button>
+    <a href="https://twitter.com/intent/tweet?url={{ page.url | absolute_url }}&text={{ page.title | url_encode }}" target="_blank" rel="noopener noreferrer" class="share-btn twitter" title="分享到 X">[X]</a>
+    <button id="share-copy-link" type="button" class="share-btn copy" title="复制链接">[复制链接]</button>
+    <button id="share-qrcode" type="button" class="share-btn qrcode" title="微信扫码阅读">[二维码]</button>
   </div>
 </article>
 
 <!-- 文章翻页导航 -->
-<nav class="post-navigation">
+<nav class="post-navigation" aria-label="文章翻页">
   {% if page.previous.url %}
-  <a href="{{ page.previous.url }}" class="post-nav-item prev">
+  <a href="{{ page.previous.url }}" class="post-nav-item prev" rel="prev">
     <span class="post-nav-label">← 上一篇</span>
     <span class="post-nav-title">{{ page.previous.title }}</span>
   </a>
   {% else %}
-  <div class="post-nav-item prev" style="opacity: 0.5;">
+  <div class="post-nav-item prev is-disabled" aria-disabled="true">
     <span class="post-nav-label">← 上一篇</span>
     <span class="post-nav-title">已是最新</span>
   </div>
   {% endif %}
-  
+
   {% if page.next.url %}
-  <a href="{{ page.next.url }}" class="post-nav-item next">
+  <a href="{{ page.next.url }}" class="post-nav-item next" rel="next">
     <span class="post-nav-label">下一篇 →</span>
     <span class="post-nav-title">{{ page.next.title }}</span>
   </a>
   {% else %}
-  <div class="post-nav-item next" style="opacity: 0.5;">
+  <div class="post-nav-item next is-disabled" aria-disabled="true">
     <span class="post-nav-label">下一篇 →</span>
     <span class="post-nav-title">已是最后</span>
   </div>
@@ -124,7 +118,7 @@ layout: default
 {% endfor %}
 
 {% if relatedPosts.size > 0 %}
-<nav class="related-posts">
+<nav class="related-posts" aria-label="相关阅读">
   <h3 class="related-title">相关阅读</h3>
   <ul class="related-list">
     {% for post in relatedPosts %}
@@ -159,7 +153,7 @@ layout: default
 </div>
 
 <!-- 返回顶部按钮 -->
-<button id="back-to-top" title="返回顶部" aria-label="返回顶部">↑</button>
+<button id="back-to-top" type="button" title="返回顶部" aria-label="返回顶部">↑</button>
 
 <script src="{{ "/assets/js/post.js" | relative_url }}?v={{ site.site_version }}" defer></script>
 {% if content contains 'class="mermaid"' %}
