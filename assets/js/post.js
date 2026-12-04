@@ -18,14 +18,21 @@
       if (headings.length > 0) {
         const ul = document.createElement('ul');
         headings.forEach((heading, index) => {
-          const id = 'heading-' + index;
-          heading.id = id;
+          let id = heading.id;
+          if (!id) {
+            const base = 'heading-' + index;
+            id = base;
+            for (let suffix = 1; document.getElementById(id); suffix++) {
+              id = base + '-' + suffix;
+            }
+            heading.id = id;
+          }
 
           const li = document.createElement('li');
           li.className = heading.tagName.toLowerCase();
 
           const a = document.createElement('a');
-          a.href = '#' + id;
+          a.href = '#' + encodeURIComponent(id);
           a.textContent = heading.textContent;
 
           li.appendChild(a);

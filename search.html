@@ -58,8 +58,19 @@ document.addEventListener('DOMContentLoaded', function() {
   function loadSearchData() {
     if (!searchDataLoading) {
       searchDataLoading = fetch('{{ "/search.json" | relative_url }}')
-        .then(response => response.json())
-        .then(data => { searchData = data; return data; });
+        .then(response => {
+          if (!response.ok) throw new Error('Search index HTTP ' + response.status);
+          return response.json();
+        })
+        .then(data => {
+          if (!Array.isArray(data)) throw new Error('Invalid search index');
+          searchData = data;
+          return data;
+        })
+        .catch(error => {
+          searchDataLoading = null;
+          throw error;
+        });
     }
     return searchDataLoading;
   }
@@ -78,7 +89,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (!searchData) {
       loadSearchData().then(() => performSearch()).catch(() => {
-        searchHint.textContent = '搜索数据加载失败，请刷新页面重试。';
+        searchHint.textContent = '搜索数据加载失败，请再试一次。';
         setState('hint');
       });
       return;

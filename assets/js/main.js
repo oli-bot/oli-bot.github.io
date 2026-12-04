@@ -97,7 +97,7 @@
             const id = entry.target.getAttribute('id');
             tocLinks.forEach(link => {
               link.classList.remove('active');
-              if (link.getAttribute('href') === '#' + id) {
+              if (link.getAttribute('href') === '#' + encodeURIComponent(id)) {
                 link.classList.add('active');
               }
             });

@@ -34,10 +34,10 @@ bundle exec jekyll serve
 
 1. 在 `_posts/` 新增 Markdown 文章（文件名格式 `YYYY-MM-DD-title.md`，含 Front Matter：`layout: post`、`title`、`tags`）
 2. 推送到 `main` 分支（或提 PR）
-3. `.github/workflows/check.yml` 自动做构建 + 死链检查
-4. `.github/workflows/pages.yml` 自动构建并部署
+3. PR 上运行 `.github/workflows/check.yml`：回归测试、生产构建和站内链接检查。
+4. `main` 的 Pages 工作流先执行同样的检查，通过后才部署这份构建产物。
 
-发版时记得递增 `_config.yml` 中的 `site_version`（顶栏版本号 + 静态资源缓存失效标识）。
+有 Node.js、Ruby 和项目依赖时，可用 `bash .github/scripts/check-site.sh` 重跑整套检查。发布时 CSS 和 JavaScript 的缓存版本按构建后的内容自动生成；`_config.yml` 的 `site_version` 只需随展示版本更新。
 
 ## 目录结构
 

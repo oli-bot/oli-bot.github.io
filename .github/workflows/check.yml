@@ -2,8 +2,6 @@ name: Link Check
 
 on:
   pull_request:
-  push:
-    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -15,6 +13,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
@@ -22,14 +22,9 @@ jobs:
           ruby-version: "3.3"
           bundler-cache: true
 
-      - name: Build site
-        run: bundle exec jekyll build
-
-      - name: Check links with htmlproofer
-        # --disable-external：跳过外链检查（shields.io / pages.dev 等偶发不稳定），
-        # 如需检查外链，去掉该参数并加 --ignore-status-codes 429,403
-        run: |
-          gem install html-proofer -v '~> 5.0' --no-document
-          htmlproofer ./_site \
-            --disable-external \
-            --allow-hash-href
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Build and verify site
+        run: bash .github/scripts/check-site.sh

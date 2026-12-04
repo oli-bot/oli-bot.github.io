@@ -36,7 +36,7 @@
     <!-- 自托管等宽字体（仅 latin 子集，中文回落到系统字体） -->
     <link rel="preload" href="{{ "/assets/fonts/jetbrains-mono-latin.woff2" | relative_url }}" as="font" type="font/woff2" crossorigin>
 
-    <!-- Stylesheets（?v= 用于发布后缓存失效，版本号在 _config.yml 的 site_version） -->
+    <!-- Stylesheets（本地使用站点版本；发布时替换为资源内容哈希） -->
     <link rel="stylesheet" href="{{ "/assets/css/style.css" | relative_url }}?v={{ site.site_version }}">
     <link rel="stylesheet" href="{{ "/assets/css/v2.css" | relative_url }}?v={{ site.site_version }}">
   </head>
