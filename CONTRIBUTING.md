@@ -54,7 +54,7 @@ _layouts/         # default / post 布局
 _includes/        # （暂无，脚本位于 assets/js/）
 _posts/           # 文章
 assets/css/       # 样式
-assets/js/        # 站点脚本（main / post / styleselect / jump-game）
+assets/js/        # 站点脚本（main / post / styleselect）
 index.html        # 首页（分页列表）
 archive.html      # 归档
 tags.html         # 标签

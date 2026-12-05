@@ -46,15 +46,13 @@ _config.yml      # 站点配置（含 site_version）
 _layouts/        # default / post 布局
 _posts/          # 文章
 assets/css/      # 样式（style.css）
-assets/js/       # 脚本（main / post / styleselect / jump-game）
+assets/js/       # 脚本（main / post / styleselect）
 index.html       # 首页（分页列表）
 archive.html     # 归档
 tags.html        # 标签
 search.html      # 搜索
 projects.html    # 项目
 about.md         # 关于
-3d-galaxy.html   # 3D 太阳系演示（纯演示，不入 sitemap）
-jump-game.html   # 横版跳跃游戏 demo（纯演示，不入 sitemap）
 ```
 
 ## 贡献
