@@ -108,3 +108,15 @@ test('built asset URLs track final bytes under a base path', () => {
     fs.rmSync(site, { recursive: true, force: true });
   }
 });
+
+test('sundial timeline keeps the selected record and empty periods consistent', () => {
+  const dial = require('../../assets/js/sundial-model.js');
+  assert.equal(dial.clock(885), '14:45');
+  assert.equal(dial.at(885).kind, 'design');
+  assert.equal(dial.at(720), null);
+  assert.equal(dial.at(1200), null);
+  for (const time of [480, 840, 1200]) {
+    const a = dial.angle(time) * Math.PI / 180;
+    assert.equal(dial.fromPoint(Math.cos(a), Math.sin(a)), time);
+  }
+});

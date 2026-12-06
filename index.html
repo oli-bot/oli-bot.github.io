@@ -1,26 +1,17 @@
 ---
 layout: default
+sundial_home: true
 title: oli-bot 的技术博客
 ---
 
 <div class="home">
-  <h1 class="visually-hidden">oli-bot 的技术博客</h1>
+  {% if paginator.page and paginator.page > 1 %}
+  <h1 class="visually-hidden">{{ site.title | escape }}</h1>
+  {% else %}
+  {% include home-sundial.html %}
+  {% endif %}
 
-  <!-- 首屏：两行自我介绍，保留终端窗口外壳 -->
-  <div class="term-window home-term">
-    <div class="term-titlebar">
-      <span class="t-dot red"></span>
-      <span class="t-dot yellow"></span>
-      <span class="t-dot green"></span>
-      <span class="term-title">oli@blog: ~/blog — zsh</span>
-    </div>
-    <div class="term-body">
-      <p class="term-line"><span class="prompt">oli@blog:~$</span> whoami</p>
-      <p class="term-line out">oli-bot <span class="comment">// 后端开发工程师 · 记录技术、思考与实践</span></p>
-    </div>
-  </div>
-
-  <div class="section-head">
+  <div class="section-head" id="latest-posts">
     <h2><span class="cmd">$ ls -lt ./posts</span> 最新文章</h2>
     <span class="count">{{ site.posts.size }} 篇 · <a href="{{ "/feed.xml" | relative_url }}">RSS</a></span>
   </div>

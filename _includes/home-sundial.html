@@ -1,0 +1,45 @@
+<div class="home-sundial">
+    <section class="intro" aria-labelledby="intro-title">
+      <p class="kicker"><span class="prompt">$</span> whoami <span class="command-cursor" aria-hidden="true"></span></p>
+      <h1 id="intro-title">写后端。<br><span>也做小工具。</span></h1>
+      <p class="description">我是 Oli。这里记录后端工程、AI 工具，以及我自己做的项目。</p>
+      <div class="links"><a class="primary" href="#latest-posts">读技术文章</a><a class="secondary" href="https://github.com/{{ site.github_username }}">GitHub</a></div>
+    </section>
+
+    <section id="sundial" class="feature" aria-labelledby="sundial-title">
+      <div class="feature-head">
+        <div><p class="eyebrow">正在做的项目</p><h2 id="sundial-title">日晷<span>SUNDIAL</span></h2></div>
+        <span class="badge"><i></i>互动预览</span>
+      </div>
+      <div class="instrument">
+        <div class="dial-frame">
+          <svg id="dial" role="slider" tabindex="0" aria-label="晷面时间" aria-valuemin="480" aria-valuemax="1200" aria-valuenow="885" aria-valuetext="14:45" viewBox="0 0 224 210">
+            <circle cx="112" cy="107" r="78" class="dial-face"/>
+            <circle cx="112" cy="107" r="61" class="dial-inner"/>
+            <path id="track" fill="none" class="dial-track"/>
+            <path id="elapsed" fill="none" class="dial-elapsed"/>
+            <g id="ticks"></g>
+            <line id="hand" x1="112" y1="107" class="hand"/>
+            <circle cx="112" cy="107" r="3.5" class="pivot"/>
+            <circle id="hand-dot" r="5.5" class="hand-dot"/>
+            <text x="112" y="143" text-anchor="middle" id="dial-clock" class="dial-clock">14:45</text>
+            <text x="112" y="161" text-anchor="middle" class="dial-label">示例时间</text>
+          </svg>
+        </div>
+        <div class="record" aria-live="polite" aria-atomic="true">
+          <div class="record-meta"><i id="record-dot"></i><span id="record-kind">设计</span><span id="record-window">13:45–16:00</span></div>
+          <h3 id="record-title">打磨首页时间视图</h3>
+          <p id="record-text">统一晷面刻度、活动色与记录面板。</p>
+        </div>
+      </div>
+      <div class="river">
+        <div class="river-title"><strong>一天的河</strong><span>拖动晷面或滑杆</span></div>
+        <div class="chart">
+          <svg id="river-svg" viewBox="0 0 480 40" preserveAspectRatio="none" aria-hidden="true"><g id="river-bars"></g><line id="river-marker" y1="0" y2="40"/></svg>
+          <input id="time-range" type="range" min="480" max="1200" step="15" value="885" aria-label="时间轴" aria-valuetext="14:45">
+        </div>
+        <div class="ruler" aria-hidden="true"><span>08:00</span><span>11:00</span><span>14:00</span><span>17:00</span><span>20:00</span></div>
+      </div>
+      <p class="feature-note">互动原型 · 仅使用示例数据</p>
+    </section>
+  </div>

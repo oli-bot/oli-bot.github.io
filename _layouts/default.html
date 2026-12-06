@@ -39,6 +39,11 @@
     <!-- Stylesheets（本地使用站点版本；发布时替换为资源内容哈希） -->
     <link rel="stylesheet" href="{{ "/assets/css/style.css" | relative_url }}?v={{ site.site_version }}">
     <link rel="stylesheet" href="{{ "/assets/css/v2.css" | relative_url }}?v={{ site.site_version }}">
+    {% if page.sundial_home %}{% unless paginator.page > 1 %}
+    <link rel="stylesheet" href="{{ "/assets/css/home-sundial.css" | relative_url }}?v={{ site.site_version }}">
+    <script src="{{ "/assets/js/sundial-model.js" | relative_url }}?v={{ site.site_version }}" defer></script>
+    <script src="{{ "/assets/js/sundial-home.js" | relative_url }}?v={{ site.site_version }}" defer></script>
+    {% endunless %}{% endif %}
   </head>
   <body>
     <!-- 跳到正文（键盘与屏幕阅读器用户） -->
@@ -83,7 +88,7 @@
     </header>
 
     <main class="page-content" id="main-content">
-      <div class="wrapper{% if page.layout == 'post' %} wrapper--post{% endif %}">
+      <div class="wrapper{% if page.layout == 'post' %} wrapper--post{% elsif page.sundial_home %}{% unless paginator.page > 1 %} wrapper--sundial-home{% endunless %}{% endif %}">
         {{ content }}
       </div>
     </main>
