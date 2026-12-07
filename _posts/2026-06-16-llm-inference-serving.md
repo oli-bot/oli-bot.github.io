@@ -1,94 +1,46 @@
 ---
 layout: post
-title: 大模型推理服务化：从单机到集群
-description: 从 vLLM 单机部署到多机集群，大模型推理服务化的工程实践。
+title: 大模型推理服务化：从单卡基线到多副本
+description: 用 vLLM 建立推理服务基线，按首 token、生成速度和排队指标判断何时扩容。
 date: 2026-06-16
 author: oli-bot
 tags: [AI, 推理服务, GPU]
 ---
 
-模型训完只是开始，把推理服务稳定地跑起来才是工程活。
+模型能跑，未必能服务用户。以一个内部知识问答服务为演示：白天有短问答，偶尔还会进来很长的技术文档。如果只拿一句「你好」测过接口，就看不到长输入让其他请求排队的问题。这里先跑通单卡，再决定要加吞吐还是要让更大的模型装得下。
 
 ## 单机部署：vLLM
 
+以下是本机冒烟验证的命令示例，前提是已按 [vLLM Quickstart](https://docs.vllm.ai/en/latest/getting_started/quickstart/) 在受支持的 GPU 环境装好 vLLM。小模型用于验证连接路径，不承诺硬件容量或跑分；本文不包含实际 GPU 压测结果。
+
 ```bash
-# 一条命令起服务，OpenAI 兼容接口
-vllm serve Qwen/Qwen2.5-72B-Instruct \
-  --tensor-parallel-size 4 \
-  --max-model-len 32768 \
-  --gpu-memory-utilization 0.9
+vllm serve Qwen/Qwen2.5-1.5B-Instruct \
+  --host 127.0.0.1 --port 8000 --max-model-len 4096
+
+# 另一个终端，待服务就绪后执行
+curl --fail-with-body -NsS http://127.0.0.1:8000/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"Qwen/Qwen2.5-1.5B-Instruct","messages":[{"role":"user","content":"用一句话解释什么是缓存。"}],"max_tokens":64,"stream":true}'
 ```
 
-```python
-from openai import OpenAI
-client = OpenAI(base_url="http://localhost:8000/v1")
-resp = client.chat.completions.create(
-    model="Qwen/Qwen2.5-72B-Instruct",
-    messages=[{"role": "user", "content": "你好"}]
-)
-```
+先看接口能否持续流出内容并正常结束，再测试断开连接、输出长度上限和多请求并发。部署到网络环境前，认证、请求大小、日志脱敏和租户配额应在入口处理，不要把这个无鉴权的本地命令直接用作公网配置。
 
 ## 关键指标与瓶颈
 
-| 指标 | 含义 | 常见瓶颈 |
-|------|------|---------|
-| TTFT | 首 token 延迟 | Prefill 阶段计算密集 |
-| TPOT | 每 token 生成延迟 | Decode 阶段带宽受限 |
-| 吞吐 tokens/s | 并发总量 | 显存不足导致 batch 小 |
+| 指标 | 能回答什么 |
+| --- | --- |
+| 首 token 延迟（TTFT） | 用户等了多久才看到开始输出 |
+| 每输出 token 耗时（TPOT） | 开始输出以后，整体生成节奏是否掉速 |
+| 排队请求数、P95 端到端延迟 | 并发上来后，是否在用排队换表面吞吐 |
 
-> [!TIP]
-> 长上下文场景把 `max-model-len` 调小能显著提升并发；连续批处理（continuous batching）对吞吐提升最大。
+[vLLM 的服务指标说明](https://docs.vllm.ai/en/latest/usage/metrics/) 列出了排队、首 token 延迟和输出间隔等指标。自己的压测应固定模型、GPU、版本和输入分布，用短中长三档请求分别观察。先做预热，从低负载一点点加到排队开始增长，记录同一压力下的超时率、完成请求数和生成 token 数。网关和客户端也要测：服务端首 token 很快，不代表被代理缓冲后用户也能立刻看到。
 
 ## 集群化：多副本 + 网关
 
-```yaml
-# k8s Deployment 示例
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: llm-inference
-spec:
-  replicas: 3
-  template:
-    spec:
-      containers:
-        - name: vllm
-          image: vllm/vllm-openai:latest
-          resources:
-            limits:
-              nvidia.com/gpu: "4"
-          command: ["vllm", "serve", "Qwen/Qwen2.5-72B-Instruct"]
-```
+两种扩容不要混为一谈。**一张卡装不下模型**，先估算减小模型、量化或 [张量／流水线并行](https://docs.vllm.ai/en/latest/serving/parallelism_scaling/) 的代价；跨设备通信可能抵掉部分收益。**每个副本已经能装下、但排队太长**，通常先加独立副本，压测入口分流是否真的降低尾延迟。长请求占用实例更久，只做轮询的实际负载也可能不均匀。
 
-```nginx
-# 网关层：健康检查 + 限流 + 超时兜底
-upstream llm_backend {
-    server 10.0.0.1:8000;
-    server 10.0.0.2:8000;
-    keepalive 32;
-}
-
-location /v1/chat/completions {
-    proxy_pass http://llm_backend;
-    proxy_read_timeout 300s;   # 生成式接口不能按常规 60s
-    proxy_buffering off;       # SSE 流式输出必须关缓冲
-}
-```
-
-<div class="mermaid">
-graph TD
-  A[客户端] --> B[网关<br/>健康检查 / 限流 / 超时兜底]
-  B --> C[vLLM 副本 1<br/>多 GPU 张量并行]
-  B --> D[vLLM 副本 2]
-  B --> E[vLLM 副本 3]
-</div>
+上线前我会验证三件事：副本还没加载完模型时不接流量；摘除副本时给进行中的请求留出结束时间；网关对流式响应不做累积缓冲。特别是已经向用户发出第一段内容后，不应偷偷换后端重新开始，那会产生重复或前后矛盾的文本。
 
 ## 降级策略
 
-- 峰值前扩容，按 token 容量而不是请求数
-- 加一层 prompt 缓存（语义缓存命中直接返回）
-- 超载时先降级到小模型，而不是直接 503
-
----
-
-> 推理服务化的核心是让 GPU 别闲着：批处理、缓存、弹性扩缩，一个都不能少。
+给排队设预算，超过后明确返回过载或提示稍后重试，胜过无限等待。若有小模型备选，只在事先验证过的任务类型上启用，单独监控正确率和拒答。容量计划要按峰值输入、输出 token 和延迟目标一起定；先定位排队、输入处理或生成阶段哪个在变慢，再决定改批量、改路由还是加副本。

@@ -1,75 +1,51 @@
 ---
 layout: post
 title: Git 工作流：Git Flow vs Trunk Based
-description: 对比 Git Flow 与 Trunk Based 两种分支策略的适用场景与选择。
+description: 从发布节奏、旧版维护和回滚成本出发，比较 Git Flow 与主干开发。
 date: 2025-08-15
 author: oli-bot
 tags: [Git, 工作流, DevOps]
 ---
 
-Git Flow 和 Trunk Based 是两种主流工作流。
+假设一个团队同时维护 Web 后台和桌面客户端。后台每周能发几次，桌面安装包则要经过集中测试，旧版客户可能短期内不能升级。两个仓库不必用同一套分支规则。选之前先问：**发布的是哪个提交？旧版出故障时从哪里修？同一修复怎样进入后续版本？**
 
 ## Git Flow
 
-<div class="mermaid">
-gitGraph
-  commit id: "v1.0"
-  branch develop
-  checkout develop
-  commit id: "dev-1"
-  branch feature
-  checkout feature
-  commit id: "feat-1"
-  commit id: "feat-2"
-  checkout develop
-  merge feature id: "merge"
-  branch release
-  checkout release
-  commit id: "rel-1"
-  checkout main
-  merge release id: "v1.1"
-</div>
+经典 Git Flow 把开发集成放在 `develop`，用 `release/*` 做版本稳定，`main` 记录发布线。典型路线如下：
 
-适合：版本发布周期长的项目
+```text
+feature/* → develop → release/2.4
+                          ├─→ main + tag v2.4.0
+                          └─→ 把发布修正带回 develop
+
+线上紧急修复：从对应发布线切 hotfix，打新标签，
+再把修复带回 develop 和仍在验证的受影响发布分支。
+```
+
+这种安排的价值是把「下一版继续开发」和「本版准备发布」拆开。代价是每条活跃分支都要跑测试，发布阶段补的改动也不能丢在分支尾巴上。冻结期不要夹带新功能；否则测试团队刚验证过的构建会不断失效。谁负责回合并、哪些分支支持到何时，要明确写下来。
 
 ## Trunk Based
 
-<div class="mermaid">
-gitGraph
-  commit id: "c1"
-  commit id: "c2"
-  commit id: "c3"
-  branch feature
-  checkout feature
-  commit id: "f1"
-  checkout main
-  merge feature id: "c4"
-</div>
+主干开发并不要求人人直接推 `main`。一个可用的做法是短分支加评审：小变更通过 CI 后尽快合回主干，部署时从明确的提交构建或晋级同一个制品。尚未开放的功能可以用默认关闭的开关隔离，开关本身也要有负责人和删除条件。
 
-适合：CI/CD 成熟，持续部署的团队
+「能合并」和「能发布」是两件事。主干如果经常红灯，团队只是把集成风险提前暴露，却没有消化它。先让关键路径的自动测试可信，让数据库迁移兼容旧应用版本，再缩短分支寿命。主干开发也可以在必要时切出维护分支；不一定要为此引入永久的 `develop`。
 
 ## 对比
 
-| 维度 | Git Flow | Trunk Based |
-|------|---------|-------------|
-| 分支复杂度 | 高 | 低 |
-| 合并频率 | 低 | 高 |
-| 发布节奏 | 版本发布 | 持续部署 |
-| 适用团队 | 大型/传统 | 小型/互联网 |
+| 需要解决的问题 | 更直接的做法 | 付出的代价 |
+|----------------|---------------|------------|
+| 单一在线版本，修复不能等发版窗口 | 主干加短分支，合并后用流水线控制上线 | CI 不稳定会拖慢所有人 |
+| 版本需要较长稳定期，新功能又不能停 | 维护明确的发布分支 | 修复要同步到多条分支 |
+| 生产长期运行多个版本 | 按支持版本维护分支和标签 | 每个受影响版本都要验证，不能只挑提交不测试 |
+| 试验功能暂不开放 | 小步合并加功能开关 | 开关组合增加测试面；不能把它当权限控制 |
 
 ## 我的实践
 
-```
-main (生产)
-  └── develop (开发)
-        └── feature/xxx (功能分支，1-2天合并)
-```
+这是一套可以从一个仓库开始试的规则，不是假定团队已经这么做：
 
-规则：
-- feature 分支不超过 2 天
-- 合并前必须 Code Review
-- 合并后自动部署到测试环境
+1. 从主干切功能分支，每个 PR 只承载一项能独立验证的变化。把机械重命名和行为变更拆开，否则评审很难读。
+2. 保护主干，要求关键检查通过；记录部署制品对应的提交和版本。桌面端如需长期兼容旧版，再建立维护分支。
+3. 发布失败时先恢复服务。普通代码问题可以回滚到已验证的制品，或者用 `git revert` 提交反向改动；已应用的数据迁移并不会随着 Git 自动回滚，必须提前演练兼容或修复路线。
+4. 试运行时记录分支存活时间、等待评审时间和忘记回合并的次数。有持续痛点再改规则，不从团队人数推导工作流。
 
----
-
-> 工作流没有优劣，适合团队才是最好的。
+[Git 官方工作流文档](https://git-scm.com/docs/gitworkflows)给出了集成与维护分支的分工；[git revert 文档](https://git-scm.com/docs/git-revert)特别说明了反向撤销会生成新提交。分支策略不是图画得越标准越好，而是出了问题时，团队能迅速回答「该从哪修，修完要去哪」。

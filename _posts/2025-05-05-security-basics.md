@@ -1,101 +1,52 @@
 ---
 layout: post
 title: 后端安全基础：10 个必做的安全措施
-description: 后端开发必做的 10 个安全措施，涵盖输入校验、注入、认证等常见风险。
+description: 用多租户工单系统串起输入校验、对象级授权、会话防护和上线前验证。
 date: 2025-05-05
 author: oli-bot
 tags: [安全, 后端, 最佳实践]
 ---
 
-安全是后端开发的底线，这 10 个措施必须做。
+假设一个工单系统给多个租户使用，支持登录、留言和导出。登录页没出错，只说明身份验证通过；它没证明一个客服只能打开自己租户的工单。做安全检查时，我会先列出资产和边界：谁能看工单、谁能导出、哪些字段不应该出现在日志里，再把控制和测试一一对上。下文用的是虚构场景。
 
 ## 1. 输入验证
 
-```java
-// 永远不要信任用户输入
-@NotBlank
-@Pattern(regexp = "^[a-zA-Z0-9_]{3,20}$")
-private String username;
-```
+在服务端检查类型、长度、枚举、分页上限和请求体大小。业务校验要落到领域规则：比如结束时间不能早于开始时间。客户端校验用于改善反馈，不是服务端安全边界。不要用一个正则同时做清洗、权限判断和数据库防护。
 
 ## 2. SQL 注入防护
 
-```java
-// 使用参数化查询
-@Query("SELECT u FROM User u WHERE u.email = :email")
-User findByEmail(@Param("email") String email);
-```
+查询值使用驱动或 ORM 提供的参数绑定，不拼接到 SQL 文本。排序字段这类 SQL 标识符通常不是值参数，应该从预先定义的字段映射中选择。数据库连接账户只授予所需权限，应用查询账户不承担迁移职责。
 
 ## 3. XSS 防护
 
-```java
-// 输出时转义
-String safeOutput = HtmlUtils.htmlEscape(userInput);
-```
+工单标题按文本渲染，别为了保留换行直接把内容当 HTML 插入。需要富文本时，使用成熟的清理库和受控的标签、属性列表。HTML 文本、属性、URL 和脚本位置的规则不同，不要把 HTML 转义函数当成通用过滤器。
 
 ## 4. CSRF 防护
 
-```java
-@Configuration
-@EnableWebSecurity
-public class SecurityConfig {
-    @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http.csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()));
-        return http.build();
-    }
-}
-```
+浏览器会自动携带会话 Cookie，所以基于 Cookie 的写操作要接入框架的 CSRF 防御，并合理配置 Cookie 的 `SameSite`。排查跨域问题时不要把关闭防护当成修复。用测试验证合法请求成功，缺少有效令牌的写请求被拒绝，读取接口不会修改业务数据。
 
 ## 5. 密码存储
 
-```java
-// 使用 BCrypt
-@Bean
-public PasswordEncoder passwordEncoder() {
-    return new BCryptPasswordEncoder();
-}
-```
+优先采用受维护的身份服务；需要自行保存密码时，使用经过审查的密码散列实现，例如 Argon2id，并以真实登录压力测试所选参数。既不能明文存储，也不能把通用快速哈希当作密码散列。旧账号迁移可以在登录验证成功后重新散列，不要求所有用户立即改密码。[OWASP 密码存储指南](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
 
 ## 6. HTTPS 强制
 
-```yaml
-server:
-  ssl:
-    enabled: true
-    key-store: classpath:keystore.p12
-```
+对外只允许受信的 HTTPS 路径，检查从入口到后端之间哪些链路还需要加密。配置证书续期和到期告警；会话 Cookie 设置 `Secure`，普通会话令牌通常也应设置 `HttpOnly`。不要在测试失败时把关闭证书校验带进生产配置。
 
 ## 7. 敏感数据脱敏
 
-```java
-public String maskPhone(String phone) {
-    return phone.replaceAll("(\\d{3})\\d{4}(\\d{4})", "$1****$2");
-}
-```
+先做对象级授权，再决定返回哪些字段。比如导出工单要同时检查租户归属、对象权限和导出权限；如果是异步导出，任务执行与下载环节也要遵守授权策略。掩码解决的是展示时少暴露字段，不是访问控制。[OWASP 授权指南](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)
 
 ## 8. 限流防护
 
-```java
-@RateLimiter(value = 100, timeout = 1)  // 100 QPS
-public void api() { }
-```
+登录、验证码和大批量导出的成本不同，按风险设不同的额度。在多实例服务里，只有单实例计数不等于全局限流。除了请求数，还可以限制昂贵任务的并发和每次处理的数据量。上线前验证正常用户是否被误伤，并为超限提供明确反馈。
 
 ## 9. 日志脱敏
 
-```java
-// 日志中不打印密码、token 等
-log.info("User login: {}", username);  // ✅
-log.info("Password: {}", password);     // ❌
-```
+记录时间、请求 ID、操作类型和结果；敏感字段默认不上报。排查时临时打开请求体日志也可能绕过应用的脱敏约定，测试要覆盖错误日志、网关日志和追踪字段。安全事件应该可查，但密码、访问令牌和会话标识不应成为排查材料。[OWASP 日志指南](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
 
 ## 10. 依赖更新
 
-```bash
-# 定期检查漏洞
-./gradlew dependencyCheckAnalyze
-```
+提交锁文件，在 CI 检查依赖，在发布后仍为高风险依赖指定维护人。按是否可达、影响范围和可用补丁处理告警，不是简单统计告警数量。对关键路径保留回归测试，确保修复能上线而不破坏登录、授权和导出。
 
----
-
-> 安全不是一次性工作，而是持续的过程。
+验收时至少准备两个租户、普通成员和管理员，用测试覆盖列表、详情、附件、导出这四条路径。看不见按钮不算通过，要验证服务端拒绝了不应执行的操作。更完整的检查项见 [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/)。

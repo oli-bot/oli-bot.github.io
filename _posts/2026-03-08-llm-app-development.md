@@ -1,95 +1,53 @@
 ---
 layout: post
 title: LLM 应用开发：从 Demo 到生产
-description: LLM 应用从 Demo 走向生产环境要避开的坑与工程化要点。
+description: 以只读工单分拣为例，把模型调用变成可评估、可降级、可回滚的功能。
 date: 2026-03-08
 author: oli-bot
 tags: [AI, LLM, 应用开发]
 ---
 
-LLM 应用从 Demo 到生产，有很多坑要踩。
+假设要给客服做工单分拣：模型读工单标题和用户描述，建议「账户」「账单」或「其他」，客服最后确认。演示时用一条写得很清楚的账单问题就能跑通。上线后会遇到信息不全、描述同时涉及两个主题、接口超时，以及分类法升级后历史结果和新结果不一致。能调用模型只是第一步。
 
 ## Demo 阶段
 
-```python
-from openai import OpenAI
+先写一份可验收的契约，别急着选模型：**输入**只含当前租户内必要字段；**输出**必须是约定分类和一段短理由，或标记待人工处理；**副作用**为零，不提交工单、不发通知。结构化输出能约束形状，但 JSON 合法不表示理由正确，更不能当授权依据。[OpenAI 结构化输出文档](https://developers.openai.com/api/docs/guides/structured-outputs)
 
-client = OpenAI()
-response = client.chat.completions.create(
-    model="gpt-4o-mini",
-    messages=[{"role": "user", "content": query}]
-)
-```
-
-简单直接，但问题很多。
+先做一个非模型基线，例如能从人工选定的表单类型直接映射的工单就不走模型。然后用两者跑同一套脱敏样例，把分歧拉出来看。否则模型 Demo 看起来很聪明，却很难解释它比现有流程多解决了什么。
 
 ## 生产化要点
 
 ### 1. 提示词管理
 
-```python
-from langchain.prompts import PromptTemplate
-
-template = PromptTemplate(
-    template="""你是客服助手。根据以下信息回答：
-    
-{context}
-
-问题：{question}
-回答：""",
-    input_variables=["context", "question"]
-)
-```
+提示词、分类表和模型版本一起记录。改文案之前先固定测试样例，包含正常、歧义、空内容和关键误分样本。比如「改邮箱之后看不到发票」同时涉及账户和账单，团队要先约定主诉还是流程入口决定分类，然后才能说评测通过没通过。没有达成一致的样本记作歧义，不拿它硬算准确率。
 
 ### 2. 错误处理
 
-```python
-from tenacity import retry, stop_after_attempt, wait_exponential
+把模型故障和用户问题分开。请求缺必要字段，进入人工处理，不用重试；临时网络错误或限流可以在总时限内有限重试，遵循提供方的建议。如果 SDK 已经自动重试，要一起算进时间预算。流式输出已经发给用户时，不要默默重播整条。对于这个只读功能，预算用完就展示「暂未分类」，不要伪装成生成成功。[OpenAI 限流与重试指南](https://developers.openai.com/api/docs/guides/rate-limits)
 
-@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=4, max=10))
-def call_llm(messages):
-    try:
-        return client.chat.completions.create(...)
-    except RateLimitError:
-        raise  # 重试
-    except APIConnectionError:
-        raise  # 重试
-    except InvalidRequestError:
-        return None  # 不重试，直接返回
+```text
+表单已有可靠分类 → 直接使用
+否则 → 模型建议 → 验证结构和枚举 → 展示给客服确认
+                    └ 失败或不确定 → 人工分类
 ```
 
 ### 3. 成本控制
 
-```python
-# 记录 token 消耗
-def track_tokens(response):
-    usage = response.usage
-    cost = usage.prompt_tokens * 0.00015 + usage.completion_tokens * 0.0006
-    metrics.record("llm_cost", cost)
-```
+按真实调用记录输入和输出用量、重试数、模型和价格版本，不把某次看到的单价写死。观察「每条完成分拣的工单花了多少」，不仅看一次请求便宜不便宜。输出长度和并发都需要有上限；改用小模型前先核对关键类别的误分率是否可接受。
 
 ### 4. 缓存
 
-```python
-import hashlib
-
-def get_cache_key(messages):
-    return hashlib.md5(str(messages).encode()).hexdigest()
-
-@cache(ttl=3600)
-def cached_llm_call(messages):
-    return call_llm(messages)
-```
+这个场景我会先不上应用层缓存：工单内容可能变更，且跨租户误命中比省下一次调用严重。如果以后确实有值得缓存的重复请求，缓存必须按权限边界隔离，并至少区分工单版本、提示词版本、分类表版本和模型。缓存只保留经验证的成功结果，控制有效期；工单内容变化就不能继续拿旧判断。
 
 ## 监控指标
 
-| 指标 | 说明 |
-|------|------|
-| 延迟 P50/P99 | 响应时间 |
-| Token 消耗 | 成本 |
-| 错误率 | 稳定性 |
-| 用户反馈 | 质量 |
+| 观察项 | 它帮你回答什么 |
+|--------|----------------|
+| 分类别误分、人工改判和主动放弃比例 | 建议是否真的在帮客服，还是把错误留给人修 |
+| 端到端 P95、超时及重试率 | 用户等不等得起，重试有没有放大拥塞 |
+| 每条完成分拣的成本 | 成本变化来自用量、失败，还是模型选择 |
+| 按版本拆分样本表现 | 改了提示词后，哪些类别退化了 |
 
----
+上线前先用脱敏数据跑离线评测，再在不改变工单状态的模式下小范围观察。提前约定回滚条件，比如关键类别误分超出团队接受的边界，或等待时间超过服务目标，就撤回到上一个已验证版本或手工流程；回滚的是整组配置，不只是模型名。[OpenAI 评测最佳实践](https://developers.openai.com/api/docs/guides/evaluation-best-practices)
 
-> LLM 应用不是调用 API 那么简单，需要工程化思维。
+这个例子没有把模型接到生产工单。它提供的最小上线标准是：建议有人能核对，错误不会偷偷变成业务动作，失效时客服还能完成本职工作。

@@ -1,71 +1,58 @@
 ---
 layout: post
 title: 事件驱动架构实践：从同步到异步的演进
-description: 从同步调用到事件驱动，讲解架构演进路径与异步化的落地要点。
+description: 用订单通知示例说明哪些动作可以异步，以及如何用事务发件箱处理双写、重复投递和恢复。
 date: 2024-12-15
 author: oli-bot
 tags: [事件驱动, 架构, 异步]
 ---
 
-同步调用简单，但在高并发场景下容易成为瓶颈。事件驱动架构是解决方案。
+假设下单接口要创建订单，再发确认通知、累计积分。通知供应商偶尔超时。如果用户在接口返回前就必须知道库存是否锁定，库存仍是主流程的一部分；但通知可以稍后完成。把两类动作一起搬进队列，只会把关键的业务判断藏起来。先决定返回时到底承诺了什么，再设计事件。
 
 ## 架构演进
 
 ### V1: 同步调用
 
-```
-用户下单 → 创建订单 → 扣库存 → 发通知 → 返回
-                   ↓
-               响应慢，一个失败全部回滚
-```
+如果「保存订单 → 发通知 → 返回」串在一次请求里，通知延迟就是下单延迟。更难处理的是超时：通知发送接口超时，可能是没发出去，也可能是发送成功但响应丢了。本地数据库回滚并不能撤销另一个系统已经执行的动作。需要立刻确定结果的步骤可以继续同步，但跨系统副作用要有单独的失败处理。
 
 ### V2: 事件驱动
 
-<div class="mermaid">
-graph LR
-  A[用户下单] --> B[创建订单] --> C[发布事件]
-  C --> D[返回]
-  C --> E[扣库存]
-  C --> F[发通知]
-  C --> G[积分]
-</div>
+把 `OrderCreated` 定义为「订单已持久化」，而不是「库存已经锁定、通知已经送达」。下单接口在本地事务提交后就能返回订单编号；通知和积分分别消费事件，失败各自重试。界面若展示履约进度，应读取实际状态，不能看见订单创建就显示所有步骤成功。
 
 ## 实现方案
 
 ### 使用消息队列
 
-```java
-// 订单服务发布事件
-@Service
-public class OrderService {
-    @Autowired
-    private KafkaTemplate<String, OrderEvent> kafkaTemplate;
-    
-    public void createOrder(Order order) {
-        orderRepository.save(order);
-        kafkaTemplate.send("order-created", new OrderEvent(order.getId()));
-    }
-}
-
-// 库存服务订阅事件
-@KafkaListener(topics = "order-created")
-public void handleOrderCreated(OrderEvent event) {
-    inventoryService.deduct(event.getOrderId());
-}
-```
+最容易写错的是先提交订单，再发布消息：进程恰好死在两步之间，这笔订单便可能永远收不到后续通知。反过来先发消息再提交数据库，也可能让消费者收到不存在的订单。队列本身并不能把数据库和消息服务器上的两次写入变成一个事务。
 
 ### 本地事件表
 
-```sql
--- 确保事件不丢失
-BEGIN;
-INSERT INTO orders (...) VALUES (...);
-INSERT INTO outbox_events (event_type, payload) VALUES ('order-created', ...);
-COMMIT;
+用同一个数据库事务提交订单和一条待发布事件。以下 SQL 假设表已经建立，`event_id` 是主键，`aggregate_id` 标识订单，载荷包含版本。编号只是演示。
 
--- 后台任务扫描并发送
+```sql
+BEGIN;
+
+INSERT INTO orders (id, status)
+VALUES ('O-1001', 'CREATED');
+
+INSERT INTO outbox_events
+    (event_id, aggregate_id, event_type, payload, created_at)
+VALUES
+    ('E-1001', 'O-1001', 'OrderCreated',
+     '{"orderId":"O-1001","schemaVersion":1}', CURRENT_TIMESTAMP);
+
+COMMIT;
 ```
 
----
+发布器可以轮询待发布记录，也可以读取数据库变更流，例如使用 [Debezium Outbox Event Router](https://debezium.io/documentation/reference/3.4/transformations/outbox-event-router.html)。轮询时，发送失败应保留记录重试；收到代理确认后再标记发送完成。即使如此，进程仍可能在「代理已确认、数据库未标记」之间崩溃，恢复后会再发一次。所以发件箱解决的是「业务写入和待发记录一起落盘」，**不是端到端恰好一次**。
 
-> 事件驱动增加了复杂度，但也带来了更好的解耦和扩展性。
+消费者可以用 `(consumer_name, event_id)` 唯一键记录处理结果，并让去重写入与本地业务变更共用一个事务。对于真实邮件发送这类不能和数据库共用事务的动作，优先使用服务商支持的幂等键；对方不支持时，需要接受重复风险或另做对账。用订单 ID 作为同一订单事件的分区键，还要检查发布器和消费重试会不会把业务版本处理反了；不同订单之间通常不需要全局有序。
+
+## 怎么验收
+
+- 回滚下单事务：订单和待发事件应同时不存在。
+- 提交后立刻杀掉发布进程：重启后还能发布积压事件。
+- 在消息确认后、标记完成前让发布器退出：重发同一事件，积分只增加一次。
+- 人为让消费者失败：告警先看最老未发布事件的年龄和消费积压，不要只看接口还能否下单；可重放事件应保留原事件 ID。
+
+通知、积分是对已发生事实的后续处理。若库存、支付等步骤共同决定订单能否完成，则还需要定义失败与补偿，参见[分布式事务：从 2PC 到 Saga]({% post_url 2026-04-10-distributed-transaction-saga %})。

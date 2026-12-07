@@ -1,69 +1,44 @@
 ---
 layout: post
 title: Kafka 消费端实战：顺序、积压与重平衡
-description: 记录 Kafka 消费端顺序、积压与重平衡三大线上高频问题的实战解法。
+description: 用订单事件消费演示分区顺序、位点提交、积压诊断与重平衡，附故障演练清单。
 date: 2025-10-15
 author: oli-bot
 tags: [Kafka, 消息队列, 后端架构]
 ---
 
-Kafka 消费端是线上事故的高发区，本文记录三个最常见的问题。
+订单取消了，页面却显示成已付款；或者消费者组看起来在工作，某个分区的积压却越来越高。这两种现象都可能被叫作「Kafka 消费慢」，但前者要追消息的顺序与状态更新，后者要查分区吞吐和处理耗时。下面以订单事件为演示。
 
 ## 消费顺序问题
 
-单分区内有序，跨分区无序。
-
-```java
-// 需要严格顺序时，用同一 key 保证进入同一分区
-ProducerRecord<String, String> record = new ProducerRecord<>(
-    "orders", order.getUserId(), payload
-);
-```
+Kafka 提供的是分区内日志顺序，不是全局业务顺序。需要同一订单的事件进同一分区，通常用 `order_id` 作生产者 key；如果业务序列按订单定义，用 `user_id` 会把一个活跃用户的所有订单挤到一个分区。改变分区数可能改变同一个 key 的映射；若有严格顺序需求，扩分区前必须设计在途消息如何过渡。
 
 ### 顺序消费的代价
 
-| 方案 | 吞吐 | 实现成本 |
-|------|------|---------|
-| 单分区 | 最低 | 最简单 |
-| key 分区 | 中等 | 需业务上可接受"同 key 乱序"之外都乱序 |
-| 本地队列 + 分区编号 | 较高 | 较复杂 |
+分区内先拉到 A 再拉到 B，不代表把它们提交到线程池后 A 就先完成。先用分区内串行、分区间并行，简单认清吞吐上限。如果以后要在同分区按业务 key 并行，必须单独管理尚未完成的 offset，不能用「完成的最大位点」跳过前面的失败记录。对订单更新再加业务版本校验，防止旧消息把新状态覆盖回去。
 
 ## 消费积压排查
 
 ```bash
-# 查看消费者组延迟
-kafka-consumer-groups --bootstrap-server localhost:9092 \
+kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
   --group order-service --describe
 ```
 
-常见原因：
+按分区比较 `CURRENT-OFFSET`、`LOG-END-OFFSET` 和 `LAG`，隔一段时间抓第二份。一个分区持续上涨时，先查分区键倾斜或重复失败的事件；所有分区都涨时，再对照数据库连接池、外部依赖耗时、进程停顿和消费速率。消费者数超过可分配分区时，单纯加实例不会提高这组的并行度。低积压也可能是假象：关注从事件产生到业务处理完成的时间，不只看提交位点。
 
-1. 单条消息处理慢（外部调用超时没设兜底）
-2. 分区数 < 消费者数，部分消费者空转
-3. 消费端 GC 频繁触发停顿
+## 位点提交与失败恢复
 
-```java
-// 兜底超时：避免单条消息卡死整个分区
-Message msg = poll(timeout);
-CompletableFuture.runAsync(() -> process(msg))
-    .orTimeout(5, TimeUnit.SECONDS);
+写外部数据库的场景，先关闭自动提交。示例流程默认每个批次按分区顺序处理，并为数据库事务与外部调用设超时。
+
+```text
+poll → 按分区处理 → 业务事务持久提交
+     → 将该分区下一条待读位置提交给 Kafka
 ```
+
+事务可同时写事件去重记录和业务状态，例如给 `event_id` 建唯一约束，只有首次插入成功才更新订单。写库成功、位点提交前进程退出，消息会再来；重放时去重记录应拦住第二次副作用。若中途失败，不能继续提交跨过这条消息的位置。是否转入隔离队列以及是否允许后续事件继续，要和业务顺序要求一起决定。[KafkaConsumer 官方示例与位点语义](https://kafka.apache.org/41/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html)
 
 ## Rebalance 风暴
 
-```java
-// 合理配置 max.poll.interval.ms，给足单轮处理时间
-props.put("max.poll.interval.ms", 300000);
-props.put("max.poll.records", 500);
-```
+先查分区被反复收回的原因。经典消费组里，两次 `poll` 间最长处理时间超过 `max.poll.interval.ms` 会触发问题；单轮工作太大时，优先缩小 `max.poll.records` 或解决慢依赖，再用观测值决定是否延长窗口。协作式分配可以减少经典协议下分区重新分配的扰动，但不会修复处理线程卡死；切换策略时先核对整个组的客户端兼容性和滚动升级步骤。[Kafka 官方消费者配置](https://kafka.apache.org/41/configuration/consumer-configs/)
 
-配合 `cooperative-sticky` 分配策略，减少重平衡影响：
-
-```java
-props.put(ConsumerConfig.PARTITION_ASSIGNMENT_STRATEGY_CONFIG,
-    CooperativeStickyAssignor.class.getName());
-```
-
----
-
-> 消费端出问题往往不是 Kafka 的问题，而是使用姿势的问题。
+上线前至少演练两次：在业务提交后、位点提交前杀掉实例，确认重放不重复更新；让一个下游请求变慢，确认能定位到出问题的分区，并观察其余分区是否仍前进。
