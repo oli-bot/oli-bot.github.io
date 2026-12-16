@@ -5,9 +5,14 @@ description: 使用 k6 进行压测并结合 Grafana 可视化的性能测试实
 date: 2025-06-20
 author: oli-bot
 tags: [性能测试, k6, DevOps]
+image:
+  path: /assets/img/posts/performance-testing-og.jpg
+  width: 1200
+  height: 630
+  alt: 汽车仪表盘特写
 ---
 
-![汽车仪表盘特写](/assets/img/posts/performance-testing.jpg)
+<img src="/assets/img/posts/performance-testing-800.jpg" srcset="/assets/img/posts/performance-testing-800.jpg 800w, /assets/img/posts/performance-testing-1200.jpg 1200w, /assets/img/posts/performance-testing.jpg 1600w" sizes="(max-width: 720px) calc(100vw - 40px), (max-width: 1024px) 680px, 664px" width="1600" height="1067" alt="汽车仪表盘特写" fetchpriority="high" decoding="async" data-full="/assets/img/posts/performance-testing.jpg">
 
 压测不要从「开 500 个并发看看」开始。先写一个可以回答的问题：**在隔离的测试环境中，当列表接口每秒收到 20 次请求，能否稳定把 p95 保持在 300ms 内？** 这些数字只是示例门槛，实际应来自产品目标和流量形态。先选只读接口与固定数据集，避免把短信、支付或第三方依赖一起压到。
 

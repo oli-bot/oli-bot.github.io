@@ -5,9 +5,14 @@ description: 用 Prometheus、Loki、Alloy 和 Grafana 建立最小采集链路�
 date: 2025-07-28
 author: oli-bot
 tags: [可观测性, Prometheus, Grafana]
+image:
+  path: /assets/img/posts/observability-stack-og.jpg
+  width: 1200
+  height: 630
+  alt: 数据中心服务器散热单元
 ---
 
-![数据中心服务器散热单元](/assets/img/posts/observability-stack.jpg)
+<img src="/assets/img/posts/observability-stack-800.jpg" srcset="/assets/img/posts/observability-stack-800.jpg 800w, /assets/img/posts/observability-stack-1200.jpg 1200w, /assets/img/posts/observability-stack.jpg 1600w" sizes="(max-width: 720px) calc(100vw - 40px), (max-width: 1024px) 680px, 664px" width="1600" height="1067" alt="数据中心服务器散热单元" fetchpriority="high" decoding="async" data-full="/assets/img/posts/observability-stack.jpg">
 
 从零搭平台时，先别急着导入十几张看板。更好的第一步是拿一个测试服务证明三件事：**Prometheus 抓得到它，Loki 查得到它的一条日志，Grafana 能把两者放在同一个时间范围里看**。这是本地单机演示路线，不是生产拓扑。
 

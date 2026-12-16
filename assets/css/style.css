@@ -919,16 +919,46 @@ a:hover {
   box-shadow: var(--glow-soft);
 }
 
-/* Mermaid 图表（构建内容为 .mermaid 容器，页面按需加载 lib/mermaid.min.js 渲染） */
-.post-content .mermaid {
+/* 预渲染流程图（内联 SVG，颜色走主题变量，深浅主题共用一份） */
+.post-content .diagram-figure {
   text-align: center;
   margin: 22px 0;
   cursor: zoom-in;
 }
 
-.post-content .mermaid svg {
+.post-content .diagram-figure svg {
+  display: block;
+  width: 100%;
   max-width: 100%;
   height: auto;
+}
+
+.diagram-node rect {
+  fill: var(--bg-secondary);
+  stroke: var(--border-bright);
+  stroke-width: 1.5;
+}
+
+.diagram-node text {
+  fill: var(--text);
+  font-family: var(--font-reading, sans-serif);
+  font-size: 15px;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+.diagram-edge {
+  fill: none;
+  stroke: var(--text-light);
+  stroke-width: 1.5;
+}
+
+.diagram-arrow {
+  fill: var(--text-light);
+}
+
+.post-content .diagram-source {
+  margin-top: -8px;
 }
 
 /* 图片 / 图表灯箱（点击放大，逻辑在 post.js） */
@@ -960,6 +990,19 @@ a:hover {
 .lightbox-caption {
   color: #e8e8e8;
   font-size: 0.9rem;
+}
+
+.lightbox-close-btn {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  border: 0;
+  background: transparent;
+  color: #e8e8e8;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 6px 10px;
 }
 
 /* 键盘按键 */
@@ -1371,6 +1414,26 @@ pre:hover .copy-code-btn {
 .comments-title::before {
   content: "// ";
   color: var(--text-dim);
+}
+
+.comments-load-btn {
+  padding: 9px 18px;
+  border: 1px solid var(--border-bright);
+  border-radius: 4px;
+  background: var(--bg-secondary);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.comments-load-btn:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.comments-load-btn:disabled {
+  cursor: wait;
+  opacity: 0.7;
 }
 
 /* ---------- 18. 分页 ---------- */
@@ -3191,12 +3254,13 @@ body {
   padding: 10vh 16px 16px;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.25s, visibility 0.25s;
+  transition: opacity 0.25s, visibility 0s linear 0.25s;
 }
 
 .style-panel-overlay.open {
   opacity: 1;
   visibility: visible;
+  transition: opacity 0.25s, visibility 0s;
 }
 
 /* ---- 面板主体（终端窗口） ---- */
@@ -3380,7 +3444,12 @@ body {
 
 .style-item {
   display: flex;
+  width: 100%;
   align-items: baseline;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  appearance: none;
   gap: 10px;
   padding: 8px 12px;
   border: 1px solid var(--border);

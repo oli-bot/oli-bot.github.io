@@ -5,9 +5,14 @@ description: 用这个博客的搜索重试、静态资源缓存和发布检查�
 date: 2026-07-20
 author: oli-bot
 tags: [AI, 职业思考, 后端]
+image:
+  path: /assets/img/posts/backend-engineer-in-ai-era-og.jpg
+  width: 1200
+  height: 630
+  alt: 孩子的手轻触机器手
 ---
 
-![孩子的手轻触机器手](/assets/img/posts/backend-engineer-in-ai-era.jpg)
+<img src="/assets/img/posts/backend-engineer-in-ai-era-800.jpg" srcset="/assets/img/posts/backend-engineer-in-ai-era-800.jpg 800w, /assets/img/posts/backend-engineer-in-ai-era-1200.jpg 1200w, /assets/img/posts/backend-engineer-in-ai-era.jpg 1600w" sizes="(max-width: 720px) calc(100vw - 40px), (max-width: 1024px) 680px, 664px" width="1600" height="969" alt="孩子的手轻触机器手" fetchpriority="high" decoding="async" data-full="/assets/img/posts/backend-engineer-in-ai-era.jpg">
 
 「让 AI 修一下搜索」听起来够具体了，直到你真的去验收：它是该给请求自动重试，还是让读者再点一次？上次失败要不要提示？改完以后，怎么知道下次不会坏在同一个地方？下面用这个博客后来公开提交的两处修复，把这些问题说清楚。
 

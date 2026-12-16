@@ -25,6 +25,8 @@
   const btn = document.getElementById('style-select-btn');
   const closeBtn = document.getElementById('style-panel-close');
   const indicator = document.getElementById('style-indicator-name');
+  const panel = overlay.querySelector('.style-panel');
+  let releaseTrap = null;
 
   function getSavedStyle() {
     try { return localStorage.getItem('style') || 'default'; } catch (e) { return 'default'; }
@@ -77,23 +79,34 @@
   // 快速在列表项间移动不会来回切换 data-style，避免页面闪烁；
   // 只有鼠标在某个列表项上停留超过防抖阈值才应用预览，
   // 移出列表才恢复已保存风格。
-  list.addEventListener('mouseover', (e) => {
-    const item = e.target.closest('.style-item');
-    if (!item) return;
+  function schedulePreview(item) {
     const sid = item.getAttribute('data-style-id');
     const saved = getSavedStyle();
     clearTimeout(previewTimer);
     if (sid === saved) {
-      // 悬停在当前已应用风格上：取消任何预览
       stopPreview();
       return;
     }
-    // 400ms 防抖：人手正常移动（每项停留 150~300ms）不会触发预览，
-    // 只有真正停留在某个风格上才预览，避免连续切换造成的闪烁
+    // 400ms 防抖：快速扫过列表不会触发预览，停留才预览。
     previewTimer = setTimeout(() => {
       previewing = sid;
       html.setAttribute('data-style', sid);
     }, 400);
+  }
+
+  list.addEventListener('mouseover', (e) => {
+    const item = e.target.closest('.style-item');
+    if (item) schedulePreview(item);
+  });
+
+  // 键盘聚焦与鼠标悬停对称：聚焦预览，焦点离开列表恢复已保存风格。
+  list.addEventListener('focusin', (e) => {
+    const item = e.target.closest('.style-item');
+    if (item) schedulePreview(item);
+  });
+
+  list.addEventListener('focusout', (e) => {
+    if (!list.contains(e.relatedTarget)) stopPreview();
   });
 
   list.addEventListener('mouseout', (e) => {
@@ -114,6 +127,8 @@
     output.innerHTML = '<span class="out-ok">✓ 已应用风格：' + (STYLES.find(s => s.id === sid) || {}).name + '（已记忆，下次访问生效）</span>';
     renderList('');
     input.value = '/styleselect';
+    const selected = list.querySelector('[data-style-id="' + sid + '"]');
+    if (selected) selected.focus();
   });
 
   function renderList(filter) {
@@ -133,13 +148,13 @@
     }
     list.innerHTML = '<div class="style-list-head">' + (q ? '过滤结果' : '可用风格（共 ' + STYLES.length + ' 种）') + '</div>' + items.map((s, i) => {
       const active = s.id === cur;
-      return '<div class="style-item' + (active ? ' active' : '') + '" data-style-id="' + s.id + '" data-preview="' + s.id + '">' +
+      return '<button type="button" class="style-item' + (active ? ' active' : '') + '" data-style-id="' + s.id + '" data-preview="' + s.id + '" aria-pressed="' + active + '">' +
         '<span class="style-index">[' + (i + 1) + ']</span>' +
         '<span class="style-name">' + s.name + '</span>' +
         '<span class="style-id">' + s.idLabel + '</span>' +
         '<span class="style-desc">' + s.desc + '</span>' +
         '<span class="style-check">✓ 当前</span>' +
-        '</div>';
+        '</button>';
     }).join('');
   }
 
@@ -213,14 +228,23 @@
     renderList('');
     output.innerHTML = '';
     input.value = '/styleselect';
-    // 聚焦并选中命令文本
-    input.focus();
-    input.setSelectionRange(0, input.value.length);
+    if (releaseTrap) releaseTrap();
+    releaseTrap = window.BlogA11y ? window.BlogA11y.trapFocus(panel) : null;
+    // overlay 的 visibility 过渡结束前元素不可聚焦，下一帧再聚焦并选中命令文本。
+    requestAnimationFrame(() => {
+      input.focus();
+      input.setSelectionRange(0, input.value.length);
+    });
   }
 
   function closePanel() {
     overlay.classList.remove('open');
     overlay.setAttribute('aria-hidden', 'true');
+    if (releaseTrap) {
+      releaseTrap();
+      releaseTrap = null;
+    }
+    stopPreview();
     // 面板关闭后若焦点还在面板内，送回触发按钮，避免焦点滞留在 aria-hidden 区域
     if (document.activeElement && overlay.contains(document.activeElement)) {
       btn.focus();

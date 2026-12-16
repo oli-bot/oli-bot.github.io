@@ -131,38 +131,62 @@ layout: default
 </nav>
 {% endif %}
 
-<!-- Giscus 评论系统 -->
-<div class="comments-section">
+<!-- Giscus 评论系统（滚动接近或点击按钮时才加载，避免阻塞文章首屏） -->
+<div class="comments-section" id="comments-section">
   <h3 class="comments-title">评论区</h3>
-  <script src="https://giscus.app/client.js"
-          data-repo="oli-bot/oli-bot.github.io"
-          data-repo-id="R_kgDORpCBmQ"
-          data-category="General"
-          data-category-id="DIC_kwDORpCBmc4C4viU"
-          data-mapping="pathname"
-          data-strict="0"
-          data-reactions-enabled="1"
-          data-emit-metadata="0"
-          data-input-position="bottom"
-          data-theme="preferred_color_scheme"
-          data-lang="zh-CN"
-          crossorigin="anonymous"
-          async>
-  </script>
+  <div id="giscus-mount">
+    <button id="giscus-load" type="button" class="comments-load-btn">加载评论</button>
+  </div>
   <noscript>评论功能需要启用 JavaScript。</noscript>
 </div>
+<script>
+  (function() {
+    var mount = document.getElementById('giscus-mount');
+    var button = document.getElementById('giscus-load');
+    var section = document.getElementById('comments-section');
+    var loaded = false;
+    var observer = null;
+    function loadGiscus() {
+      if (loaded) return;
+      loaded = true;
+      if (observer) observer.disconnect();
+      button.disabled = true;
+      button.textContent = '评论加载中…';
+      var script = document.createElement('script');
+      script.src = 'https://giscus.app/client.js';
+      script.async = true;
+      script.crossOrigin = 'anonymous';
+      script.dataset.repo = 'oli-bot/oli-bot.github.io';
+      script.dataset.repoId = 'R_kgDORpCBmQ';
+      script.dataset.category = 'General';
+      script.dataset.categoryId = 'DIC_kwDORpCBmc4C4viU';
+      script.dataset.mapping = 'pathname';
+      script.dataset.strict = '0';
+      script.dataset.reactionsEnabled = '1';
+      script.dataset.emitMetadata = '0';
+      script.dataset.inputPosition = 'bottom';
+      script.dataset.theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      script.dataset.lang = 'zh-CN';
+      script.addEventListener('load', function() { button.remove(); });
+      script.addEventListener('error', function() {
+        loaded = false;
+        script.remove();
+        button.disabled = false;
+        button.textContent = '评论加载失败，点击重试';
+      });
+      mount.appendChild(script);
+    }
+    button.addEventListener('click', loadGiscus);
+    if ('IntersectionObserver' in window) {
+      observer = new IntersectionObserver(function(entries) {
+        if (entries.some(function(entry) { return entry.isIntersecting; })) loadGiscus();
+      }, { rootMargin: '600px' });
+      observer.observe(section);
+    }
+  })();
+</script>
 
 <!-- 返回顶部按钮 -->
 <button id="back-to-top" type="button" title="返回顶部" aria-label="返回顶部">↑</button>
 
 <script src="{{ "/assets/js/post.js" | relative_url }}?v={{ site.site_version }}" defer></script>
-{% if content contains 'class="mermaid"' %}
-<script src="{{ "/lib/mermaid.min.js" | relative_url }}?v={{ site.site_version }}" defer></script>
-<script>
-  document.addEventListener('DOMContentLoaded', function() {
-    if (!window.mermaid) return;
-    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default' });
-  });
-</script>
-{% endif %}

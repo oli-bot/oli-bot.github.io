@@ -17,15 +17,39 @@ RAG 在生成答案之前先寻找证据。程序把资料分成可检索的片�
 
 **准备阶段**把手册和 FAQ 拆成带出处的片段，并建立索引；**问答阶段**召回候选，必要时重排，再组装证据和问题。像「只允许管理员重置」这样的限定条件，切分时不能丢掉。如果检索命中的是半条规定，最后的引用再漂亮也没用。
 
-<div class="mermaid">
-graph LR
-  A["原始文档"] --> B["片段与出处"]
-  B --> C["检索索引"]
-  D["用户问题"] --> E["召回候选"]
-  C --> E
-  E --> F["有证据：生成并引用"]
-  E --> G["无证据：明确无法确认"]
-</div>
+<figure class="diagram-figure" aria-label="RAG 核心流程图：原始文档拆成片段与出处并建立检索索引，用户问题与索引共同召回候选；有证据时生成并引用，无证据时明确无法确认">
+  <svg viewBox="0 0 920 300" role="img" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="rag-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path class="diagram-arrow" d="M 0 0 L 10 5 L 0 10 z"></path>
+      </marker>
+    </defs>
+    <path class="diagram-edge" d="M160 77 H188" marker-end="url(#rag-arrow)"></path>
+    <path class="diagram-edge" d="M340 77 H368" marker-end="url(#rag-arrow)"></path>
+    <path class="diagram-edge" d="M520 77 C545 77 525 125 548 140" marker-end="url(#rag-arrow)"></path>
+    <path class="diagram-edge" d="M520 237 C545 237 525 190 548 174" marker-end="url(#rag-arrow)"></path>
+    <path class="diagram-edge" d="M700 140 C725 125 705 77 728 77" marker-end="url(#rag-arrow)"></path>
+    <path class="diagram-edge" d="M700 174 C725 190 705 237 728 237" marker-end="url(#rag-arrow)"></path>
+    <g class="diagram-node"><rect x="10" y="45" width="150" height="64" rx="6"></rect><text x="85" y="77">原始文档</text></g>
+    <g class="diagram-node"><rect x="190" y="45" width="150" height="64" rx="6"></rect><text x="265" y="77">片段与出处</text></g>
+    <g class="diagram-node"><rect x="370" y="45" width="150" height="64" rx="6"></rect><text x="445" y="77">检索索引</text></g>
+    <g class="diagram-node"><rect x="370" y="205" width="150" height="64" rx="6"></rect><text x="445" y="237">用户问题</text></g>
+    <g class="diagram-node"><rect x="550" y="125" width="150" height="64" rx="6"></rect><text x="625" y="157">召回候选</text></g>
+    <g class="diagram-node"><rect x="730" y="45" width="180" height="64" rx="6"></rect><text x="820" y="77">有证据：生成并引用</text></g>
+    <g class="diagram-node"><rect x="730" y="205" width="180" height="64" rx="6"></rect><text x="820" y="237">无证据：明确无法确认</text></g>
+  </svg>
+</figure>
+
+<details class="diagram-source">
+  <summary>图源（Mermaid）</summary>
+  <pre><code>graph LR
+  A["原始文档"] --&gt; B["片段与出处"]
+  B --&gt; C["检索索引"]
+  D["用户问题"] --&gt; E["召回候选"]
+  C --&gt; E
+  E --&gt; F["有证据：生成并引用"]
+  E --&gt; G["无证据：明确无法确认"]</code></pre>
+</details>
 
 ## 三、逐步拆解
 

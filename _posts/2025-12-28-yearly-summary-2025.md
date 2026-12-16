@@ -5,9 +5,14 @@ description: 从任务环境、工具连接到回放验收，回看 2025 年 AI 
 date: 2025-12-28
 author: oli-bot
 tags: [年度总结, AI, Agent]
+image:
+  path: /assets/img/posts/yearly-summary-2025-og.jpg
+  width: 1200
+  height: 630
+  alt: 白色人形机器人静坐
 ---
 
-![白色人形机器人静坐](/assets/img/posts/yearly-summary-2025.jpg)
+<img src="/assets/img/posts/yearly-summary-2025-800.jpg" srcset="/assets/img/posts/yearly-summary-2025-800.jpg 800w, /assets/img/posts/yearly-summary-2025-1200.jpg 1200w, /assets/img/posts/yearly-summary-2025.jpg 1600w" sizes="(max-width: 720px) calc(100vw - 40px), (max-width: 1024px) 680px, 664px" width="1600" height="1066" alt="白色人形机器人静坐" fetchpriority="high" decoding="async" data-full="/assets/img/posts/yearly-summary-2025.jpg">
 
 如果说 2024 年的变化是工具能理解更多代码，2025 年更值得记的是：有些任务终于不用人手动把每条建议变成下一步操作。Agent 可以改文件、执行命令、读测试结果，再试一次。但「能执行」和「可以放手」仍是两回事。
 

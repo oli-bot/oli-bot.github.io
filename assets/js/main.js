@@ -2,6 +2,38 @@
 (function() {
   'use strict';
 
+  // ===== 0. 共享焦点陷阱（风格面板 / 灯箱 / 二维码弹窗共用） =====
+  function trapFocus(container) {
+    function onKeydown(e) {
+      if (e.key !== 'Tab') return;
+      const focusable = Array.from(container.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )).filter(el => el.getClientRects().length > 0 || el === document.activeElement);
+      if (focusable.length === 0) {
+        e.preventDefault();
+        container.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (document.activeElement === container || !container.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    container.addEventListener('keydown', onKeydown);
+    return function releaseTrap() {
+      container.removeEventListener('keydown', onKeydown);
+    };
+  }
+  window.BlogA11y = { trapFocus: trapFocus };
+
   // ===== 1. 阅读进度条 =====
   const progressBar = document.getElementById('reading-progress-bar');
 
@@ -76,10 +108,11 @@
   });
 
   // ===== 3. 图片懒加载（灯箱由文章页的 post.js 统一管理，main.js 只负责设置懒加载属性） =====
-  // 注：post.js 已为 .post-content img 绑定了完整的灯箱（支持 Mermaid SVG、图注、Esc）；
+  // 注：post.js 已为 .post-content img 绑定了完整的灯箱（支持流程图 SVG、图注、Esc）；
   //     #image-lightbox 容器保留仅作备用，避免两套灯箱同时弹出造成遮罩重叠。
   document.querySelectorAll('.post-content img').forEach(img => {
-    img.loading = 'lazy';
+    // 首图已声明 fetchpriority=high，不能再被强制懒加载抵消优先级。
+    if (img.getAttribute('fetchpriority') !== 'high') img.loading = 'lazy';
     img.decoding = 'async';
   });
 

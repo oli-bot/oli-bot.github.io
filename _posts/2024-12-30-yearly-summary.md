@@ -5,9 +5,14 @@ description: 回看 2024 年的 AI 编程和 RAG 探索，梳理值得带进下�
 date: 2024-12-30
 author: oli-bot
 tags: [年度总结, AI, 技术趋势]
+image:
+  path: /assets/img/posts/yearly-summary-og.jpg
+  width: 1200
+  height: 630
+  alt: 城市夜景天际线与水面倒影
 ---
 
-![城市夜景天际线与水面倒影](/assets/img/posts/yearly-summary.jpg)
+<img src="/assets/img/posts/yearly-summary-800.jpg" srcset="/assets/img/posts/yearly-summary-800.jpg 800w, /assets/img/posts/yearly-summary-1200.jpg 1200w, /assets/img/posts/yearly-summary.jpg 1600w" sizes="(max-width: 720px) calc(100vw - 40px), (max-width: 1024px) 680px, 664px" width="1600" height="1069" alt="城市夜景天际线与水面倒影" fetchpriority="high" decoding="async" data-full="/assets/img/posts/yearly-summary.jpg">
 
 回头看 2024，我更愿意用「从补全走到上下文协作」概括这一年，而不是给它颁一块「AI 原生元年」的牌子。工具会换，值得记下的是工作怎么拆、答案怎么验，以及什么决定不能托给工具。
 
