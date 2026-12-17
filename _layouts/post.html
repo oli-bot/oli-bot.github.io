@@ -61,6 +61,7 @@ layout: default
     <a href="https://twitter.com/intent/tweet?url={{ page.url | absolute_url }}&text={{ page.title | url_encode }}" target="_blank" rel="noopener noreferrer" class="share-btn twitter" title="分享到 X">[X]</a>
     <button id="share-copy-link" type="button" class="share-btn copy" title="复制链接">[复制链接]</button>
     <button id="share-qrcode" type="button" class="share-btn qrcode" title="微信扫码阅读">[二维码]</button>
+    {% assign qr = site.data.qr[page.url] %}{% if qr %}<template id="share-qr-svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ qr.size }} {{ qr.size }}" width="200" height="200" role="img" aria-label="本文二维码"><rect width="{{ qr.size }}" height="{{ qr.size }}" fill="#fff"/><path d="{{ qr.path }}" fill="#000"/></svg></template>{% endif %}
   </div>
 </article>
 
@@ -116,6 +117,18 @@ layout: default
     {% endif %}
   {% endfor %}
 {% endfor %}
+{% comment %} 兜底：共同标签不足 4 篇时按发布时间倒序补位 {% endcomment %}
+{% if relatedPosts.size < maxRelated %}
+  {% for post in site.posts %}
+    {% if post.url != page.url and relatedPosts.size < maxRelated %}
+      {% assign key = post.url | append: '|' %}
+      {% unless takenUrls contains key %}
+        {% assign relatedPosts = relatedPosts | push: post %}
+        {% assign takenUrls = takenUrls | append: key %}
+      {% endunless %}
+    {% endif %}
+  {% endfor %}
+{% endif %}
 
 {% if relatedPosts.size > 0 %}
 <nav class="related-posts" aria-label="相关阅读">

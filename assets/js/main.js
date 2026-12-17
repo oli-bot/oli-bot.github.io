@@ -108,8 +108,7 @@
   });
 
   // ===== 3. 图片懒加载（灯箱由文章页的 post.js 统一管理，main.js 只负责设置懒加载属性） =====
-  // 注：post.js 已为 .post-content img 绑定了完整的灯箱（支持流程图 SVG、图注、Esc）；
-  //     #image-lightbox 容器保留仅作备用，避免两套灯箱同时弹出造成遮罩重叠。
+  // 注：post.js 已为 .post-content img 绑定了完整的灯箱（支持流程图 SVG、图注、Esc）。
   document.querySelectorAll('.post-content img').forEach(img => {
     // 首图已声明 fetchpriority=high，不能再被强制懒加载抵消优先级。
     if (img.getAttribute('fetchpriority') !== 'high') img.loading = 'lazy';

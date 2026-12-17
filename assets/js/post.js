@@ -79,8 +79,6 @@
 
   function showQRCode(trigger) {
     const url = window.location.href;
-    // 使用 goqr.me API（国内可访问备选：草料二维码 API）
-    const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`;
 
     const modal = document.createElement('div');
     modal.style.cssText = `
@@ -101,19 +99,14 @@
     modal.setAttribute('aria-label', '微信扫码分享');
     modal.setAttribute('tabindex', '-1');
 
-    const img = document.createElement('img');
-    img.src = qrUrl;
-    img.alt = '二维码';
-    img.style.marginBottom = '15px';
+    // 二维码在构建期本地生成（_data/qr.yml），不请求第三方 API
+    const tpl = document.getElementById('share-qr-svg');
+    const qrNode = tpl ? tpl.content.cloneNode(true) : null;
 
     const fallback = document.createElement('p');
     fallback.style.margin = '0';
     fallback.style.color = '#333';
-    fallback.textContent = '微信扫码阅读';
-    img.onerror = function() {
-      img.style.display = 'none';
-      fallback.textContent = '二维码加载失败，请复制链接：' + url;
-    };
+    fallback.textContent = qrNode ? '微信扫码阅读' : '二维码未生成，请复制链接：' + url;
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
@@ -124,7 +117,7 @@
     const inner = document.createElement('div');
     inner.style.cssText = 'position:relative;background:white;padding:30px;border-radius:12px;text-align:center;max-width:min(90vw,420px);overflow-wrap:anywhere;';
     inner.appendChild(closeBtn);
-    inner.appendChild(img);
+    if (qrNode) inner.appendChild(qrNode);
     inner.appendChild(fallback);
     modal.appendChild(inner);
 

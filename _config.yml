@@ -6,7 +6,7 @@ lang: zh-CN
 timezone: Asia/Shanghai
 
 # 站点展示版本；发布流程会另外按资源内容生成缓存版本。
-site_version: 3.4.1
+site_version: 3.4.2
 
 # 社交链接
 github_username: oli-bot
@@ -26,7 +26,6 @@ plugins:
   - jekyll-feed
   - jekyll-seo-tag
   - jekyll-paginate
-  - jekyll-sitemap
   - jekyll-last-modified-at
 
 # SEO 设置

@@ -2171,54 +2171,6 @@ body, .site-header, .site-footer, .post, .page-link, .tag-item,
   border-radius: 4px;
 }
 
-/* ---------- 图片灯箱 ---------- */
-.image-lightbox {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.94);
-  z-index: 10000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.3s, visibility 0.3s;
-}
-
-.image-lightbox.active {
-  opacity: 1;
-  visibility: visible;
-}
-
-.image-lightbox img {
-  max-width: 90%;
-  max-height: 90%;
-  object-fit: contain;
-  cursor: zoom-out;
-  border: none;
-  box-shadow: 0 0 40px rgba(0, 255, 102, 0.15);
-}
-
-.lightbox-close {
-  position: absolute;
-  top: 20px;
-  right: 30px;
-  font-size: 2rem;
-  color: #fff;
-  cursor: pointer;
-  z-index: 10001;
-  line-height: 1;
-  transition: transform 0.2s, color 0.2s;
-}
-
-.lightbox-close:hover {
-  transform: scale(1.2);
-  color: var(--primary);
-}
-
 /* ==========================================================================
    27. 风格系统 —— /styleselect 命令面板可切换（data-style 与 data-theme 正交）
    --------------------------------------------------------------------------

@@ -4,9 +4,14 @@ set -euo pipefail
 node --test .github/tests/blog.test.cjs
 JEKYLL_ENV=production bundle exec jekyll build "$@"
 
-css=_site/assets/css/style.css
-bundle exec sass --style=compressed --no-source-map "$css" "$css.min"
-mv "$css.min" "$css"
+for css in _site/assets/css/*.css; do
+  bundle exec sass --style=compressed --no-source-map "$css" "$css.min"
+  mv "$css.min" "$css"
+done
+for js in _site/assets/js/*.js; do
+  npx --yes terser@5 "$js" --compress --mangle --output "$js.min"
+  mv "$js.min" "$js"
+done
 node .github/scripts/fingerprint-assets.cjs _site
 
 # External availability is outside our control; validate internal links on the exact artifact.
